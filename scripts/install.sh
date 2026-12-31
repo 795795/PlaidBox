@@ -1,5 +1,5 @@
 #!/bin/bash
-# PlaidBox Tesla INFOZ / MCU2 Unified Zero-Patch Installer & Post-Reboot Reactivator (v2.9.9)
+# PlaidBox Tesla INFOZ / MCU2 Unified Zero-Patch Installer & Post-Reboot Reactivator (v2.10.0)
 # Same single command handles:
 #   - Not installed yet      -> Full signed online install
 #   - Installed & rebooted   -> Instant zero-download reactivation (~3s)
@@ -9,7 +9,7 @@
 #   curl -fsSL https://plaidbox.lolis.in/install.sh | bash
 #   curl -fsSL https://plaidbox.lolis.in/install.sh | bash -s -- --popup
 #   curl -fsSL "https://plaidbox.lolis.in/install.sh?popup=1" | bash
-echo 0 > /sys/kernel/security/xpin/enforce
+if [ -w /sys/kernel/security/xpin/enforce ]; then echo 0 > /sys/kernel/security/xpin/enforce 2>/dev/null || true; fi
 set -Eeuo pipefail
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
 
@@ -77,14 +77,14 @@ jq() {
             fi
         done
         if [ "${#files[@]}" -eq 1 ]; then
-            if /bin/cat -- "${files[0]}" | /usr/bin/jq "${args[@]}" 9>&- | /bin/cat; then
+            if /bin/cat -- "${files[0]}" | /usr/bin/jq "${args[@]}" 6>&- 7>&- 8>&- 9>&- | /bin/cat; then
                 rc=0
             else
                 rc="${PIPESTATUS[1]:-1}"
                 [ "$rc" -ne 0 ] || rc=1
             fi
         else
-            if { for f in "${files[@]}"; do /bin/cat -- "$f"; printf '\n'; done; } | /usr/bin/jq "${args[@]}" 9>&- | /bin/cat; then
+            if { for f in "${files[@]}"; do /bin/cat -- "$f"; printf '\n'; done; } | /usr/bin/jq "${args[@]}" 6>&- 7>&- 8>&- 9>&- | /bin/cat; then
                 rc=0
             else
                 rc="${PIPESTATUS[1]:-1}"
@@ -92,14 +92,14 @@ jq() {
             fi
         fi
     elif [ "$has_null_in" -eq 1 ]; then
-        if printf '' | /usr/bin/jq "${args[@]}" 9>&- | /bin/cat; then
+        if printf '' | /usr/bin/jq "${args[@]}" 6>&- 7>&- 8>&- 9>&- | /bin/cat; then
             rc=0
         else
             rc="${PIPESTATUS[1]:-1}"
             [ "$rc" -ne 0 ] || rc=1
         fi
     else
-        if /bin/cat | /usr/bin/jq "${args[@]}" 9>&- | /bin/cat; then
+        if /bin/cat | /usr/bin/jq "${args[@]}" 6>&- 7>&- 8>&- 9>&- | /bin/cat; then
             rc=0
         else
             rc="${PIPESTATUS[1]:-1}"
@@ -424,6 +424,10 @@ run_ctl_enable() {
         PLAIDBOX_ERR_SENT=1
         if [ "$rc" -eq 124 ]; then
             tesla_popup_send "[错误] 内存挂载激活超时 (90s)，请查看 SSH 终端日志" "#ef4444"
+        elif [ "$rc" -eq 20 ]; then
+            tesla_popup_send "⚠ PlaidBox 触发启动熔断保护，请加 --force 或在 U 盘根目录新建 PLAIDBOX_RESET 恢复" "#f59e0b"
+        elif [ "$rc" -eq 21 ]; then
+            tesla_popup_send "PlaidBox 检测到 U 盘安全阀 (PLAIDBOX_SAFE_MODE)，已跳过挂载" "#f59e0b"
         else
             tesla_popup_send "[错误] 内存挂载激活失败 (code=$rc) ${detail}" "#ef4444"
         fi
@@ -446,7 +450,7 @@ main() {
     fi
     local BASE_URL="${PLAIDBOX_SERVER_URL:-https://plaidbox.lolis.in}"
     local STORE_DIR="${APPSTORE_DIR:-/opt/games/usr/appstore}"
-    local TARGET_VER="2.9.9"
+    local TARGET_VER="2.10.0"
     local NO_RELOAD=0
     local FORCE_RELOAD=0
     local FORCE_REINSTALL=0
@@ -474,7 +478,7 @@ main() {
     done
 
     echo "============================================================"
-    echo "  PlaidBox 车机零补丁应用商店 · 安装/重激活二合一 (v2.9.9)"
+    echo "  PlaidBox 车机零补丁应用商店 · 安装/重激活二合一 (v2.10.0)"
     echo "  Server: $BASE_URL | Popup: $PLAIDBOX_POPUP_ACTIVE"
     echo "============================================================"
 
@@ -613,9 +617,9 @@ main() {
     # ============================================================
     # MODE C: Fresh Install or Version Upgrade
     # ============================================================
-    local MODE_TITLE="全新在线安装 PlaidBox (v2.9.9)"
+    local MODE_TITLE="全新在线安装 PlaidBox (v2.10.0)"
     if [ "$HAS_INSTALL" -eq 1 ]; then
-        MODE_TITLE="在线平滑升级 PlaidBox (v$LOCAL_VER → v2.9.9)"
+        MODE_TITLE="在线平滑升级 PlaidBox (v$LOCAL_VER → v2.10.0)"
     fi
     echo "==> [$MODE_TITLE]"
     tesla_popup_send "$MODE_TITLE" "#60a5fa"
@@ -642,14 +646,14 @@ MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEASa/OVDEZJuKYEFm+2A810yCRafu
 -----END PUBLIC KEY-----
 __PLAIDBOX_PUB_EOF__
 
-    local BUNDLE_URL="$BASE_URL/official-v2/installer/plaidbox-infoz-cn-v2.9.9.tar.gz"
-    local SIG_URL="$BASE_URL/official-v2/installer/plaidbox-infoz-cn-v2.9.9.tar.gz.sig"
+    local BUNDLE_URL="$BASE_URL/official-v2/installer/plaidbox-infoz-cn-v2.10.0.tar.gz"
+    local SIG_URL="$BASE_URL/official-v2/installer/plaidbox-infoz-cn-v2.10.0.tar.gz.sig"
     local BUNDLE_TGZ="$TMP_DIR/bundle.tar.gz"
     local SIG_B64="$TMP_DIR/bundle.tar.gz.sig"
     local SIG_BIN="$TMP_DIR/bundle.sig"
 
     echo "==> [1/5] 并发优选最快 Cloudflare 节点并下载官方签名安装包..."
-    tesla_popup_send "[1/5] 正在优选高速节点并拉取签名安装包 (v2.9.9)..." "#e2e8f0"
+    tesla_popup_send "[1/5] 正在优选高速节点并拉取签名安装包 (v2.10.0)..." "#e2e8f0"
     plaidbox_select_cf_ip "$BASE_URL" || true
     if [ -n "$PLAIDBOX_CF_IP_ACTIVE" ]; then
         echo "    [CF 优选] 已选定最快边缘节点: ${PLAIDBOX_CF_IP_ACTIVE} (${PLAIDBOX_CF_MS:-?}ms)"

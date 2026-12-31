@@ -43,7 +43,7 @@ jq() {
                 --arg)
                     if [ "$_pre_raw" -eq 0 ] && [ "${#3}" -ge 16384 ]; then
                         local _enc_s=""
-                        _enc_s="$(printf '%s' "${3:-}" | /usr/bin/jq -Rs '.' 8>&- 9>&- | /bin/cat 2>/dev/null)" || return 2
+                        _enc_s="$(printf '%s' "${3:-}" | /usr/bin/jq -Rs '.' 6>&- 7>&- 8>&- 9>&- | /bin/cat 2>/dev/null)" || return 2
                         [ -n "$_enc_s" ] || _enc_s='""'
                         big_jsons+=("$_enc_s")
                         filter_prefix="${filter_prefix}(input) as \$${2:-} | "
@@ -135,7 +135,7 @@ jq() {
                 for _bj in "${big_jsons[@]}"; do
                     printf '%s\n' "$_bj"
                 done
-            } | /usr/bin/jq "${args[@]}" 8>&- 9>&- | /bin/cat 2>/dev/null; then
+            } | /usr/bin/jq "${args[@]}" 6>&- 7>&- 8>&- 9>&- | /bin/cat 2>/dev/null; then
                 rc=0
             else
                 _ps=("${PIPESTATUS[@]}")
@@ -171,7 +171,7 @@ jq() {
                         /bin/cat -- "$_f" 2>/dev/null
                         printf '\n'
                     done
-                } | /usr/bin/jq "${new_args[@]}" 8>&- 9>&- | /bin/cat 2>/dev/null; then
+                } | /usr/bin/jq "${new_args[@]}" 6>&- 7>&- 8>&- 9>&- | /bin/cat 2>/dev/null; then
                     rc=0
                 else
                     _ps=("${PIPESTATUS[@]}")
@@ -184,7 +184,7 @@ jq() {
                         printf '%s\n' "$_bj"
                     done
                     /bin/cat 2>/dev/null
-                } | /usr/bin/jq "${new_args[@]}" 8>&- 9>&- | /bin/cat 2>/dev/null; then
+                } | /usr/bin/jq "${new_args[@]}" 6>&- 7>&- 8>&- 9>&- | /bin/cat 2>/dev/null; then
                     rc=0
                 else
                     _ps=("${PIPESTATUS[@]}")
@@ -197,14 +197,14 @@ jq() {
 
     if [ "${#files[@]}" -gt 0 ]; then
         if [ "${#files[@]}" -eq 1 ]; then
-            if /bin/cat -- "${files[0]}" 2>/dev/null | /usr/bin/jq "${args[@]}" 8>&- 9>&- | /bin/cat 2>/dev/null; then
+            if /bin/cat -- "${files[0]}" 2>/dev/null | /usr/bin/jq "${args[@]}" 6>&- 7>&- 8>&- 9>&- | /bin/cat 2>/dev/null; then
                 rc=0
             else
                 _ps=("${PIPESTATUS[@]}")
                 rc="${_ps[1]:-1}"
             fi
         else
-            if { for f in "${files[@]}"; do /bin/cat -- "$f" 2>/dev/null; printf '\n'; done; } | /usr/bin/jq "${args[@]}" 8>&- 9>&- | /bin/cat 2>/dev/null; then
+            if { for f in "${files[@]}"; do /bin/cat -- "$f" 2>/dev/null; printf '\n'; done; } | /usr/bin/jq "${args[@]}" 6>&- 7>&- 8>&- 9>&- | /bin/cat 2>/dev/null; then
                 rc=0
             else
                 _ps=("${PIPESTATUS[@]}")
@@ -212,14 +212,14 @@ jq() {
             fi
         fi
     elif [ "$has_null_in" -eq 1 ] && { [ "$filter_idx" -lt 0 ] || [[ "${args[$filter_idx]}" != *input* ]]; }; then
-        if printf '' | /usr/bin/jq "${args[@]}" 8>&- 9>&- | /bin/cat 2>/dev/null; then
+        if printf '' | /usr/bin/jq "${args[@]}" 6>&- 7>&- 8>&- 9>&- | /bin/cat 2>/dev/null; then
             rc=0
         else
             _ps=("${PIPESTATUS[@]}")
             rc="${_ps[1]:-1}"
         fi
     else
-        if /bin/cat 2>/dev/null | /usr/bin/jq "${args[@]}" 8>&- 9>&- | /bin/cat 2>/dev/null; then
+        if /bin/cat 2>/dev/null | /usr/bin/jq "${args[@]}" 6>&- 7>&- 8>&- 9>&- | /bin/cat 2>/dev/null; then
             rc=0
         else
             _ps=("${PIPESTATUS[@]}")
@@ -230,7 +230,7 @@ jq() {
 }
 
 STORE_DIR="${APPSTORE_DIR:-/opt/games/usr/appstore}"
-CUR_VER="$(cat "$STORE_DIR/current_version" 2>/dev/null | tr -d ' \r\n' || echo "2.9.9")"
+CUR_VER="$(cat "$STORE_DIR/current_version" 2>/dev/null | tr -d ' \r\n' || echo "2.10.0")"
 REL_DIR="$STORE_DIR/releases/$CUR_VER"
 RUN_DIR="/run/appstore"
 
@@ -369,9 +369,9 @@ install_popup_step() {
 
 escape_restricted_cgroup() {
     local cg
-    for cg in /sys/fs/cgroup/memory/cgroup.procs /sys/fs/cgroup/pids/cgroup.procs /sys/fs/cgroup/cgroup.procs; do
+    for cg in /sys/fs/cgroup/memory/cgroup.procs /sys/fs/cgroup/pids/cgroup.procs /sys/fs/cgroup/freezer/cgroup.procs /sys/fs/cgroup/cpu/cgroup.procs /sys/fs/cgroup/cgroup.procs; do
         if [ -w "$cg" ]; then
-            printf '%s\n' "$$" > "$cg" 2>/dev/null || true
+            printf '%s\n' "${BASHPID:-$$}" > "$cg" 2>/dev/null || true
         fi
     done
 }
@@ -528,7 +528,7 @@ ensure_dirs() {
         printf '{"ok":true,"action":"none","rolled_back":false}\n' > "$LAST_UPD_FILE"
     fi
     if [ ! -s "$UI_PREFS_FILE" ] || ! jq -e 'type == "object"' "$UI_PREFS_FILE" >/dev/null 2>&1; then
-        printf '{"theme_mode":"auto","privacy_hide_all_capsules":false,"hidden_capsules":[],"error_report_enabled":false}\n' > "$UI_PREFS_FILE"
+        printf '{"theme_mode":"auto","language":"auto","resolved_language":"zh-CN","privacy_hide_all_capsules":false,"hidden_capsules":[],"error_report_enabled":false,"auto_self_update":true}\n' > "$UI_PREFS_FILE"
     fi
     if [ ! -s "$RUN_UI_PREFS" ] || [ "$UI_PREFS_FILE" -nt "$RUN_UI_PREFS" ]; then
         cp -f "$UI_PREFS_FILE" "${RUN_UI_PREFS}.tmp.$$" 2>/dev/null && chmod 644 "${RUN_UI_PREFS}.tmp.$$" && mv -f "${RUN_UI_PREFS}.tmp.$$" "$RUN_UI_PREFS" || true
@@ -731,7 +731,7 @@ plaidbox_client_hdr() {
             fwv="$(echo "$vp" | jq -r '.firmware_version // "unknown"' 2>/dev/null || echo unknown)"
         fi
     fi
-    printf 'X-PlaidBox-Client: PlaidBox/%s; platform=%s; model=%s; fw=%s' "${CUR_VER:-2.9.9}" "$plat" "$vmod" "$fwv"
+    printf 'X-PlaidBox-Client: PlaidBox/%s; platform=%s; model=%s; fw=%s' "${CUR_VER:-2.10.0}" "$plat" "$vmod" "$fwv"
 }
 
 CF_BEST_IP_CACHE="/run/appstore/cf_best_ip"
@@ -974,6 +974,54 @@ fetch_url_to_file() {
     return 1
 }
 
+# Fast bounded fetch for repo index/signature probes (<= 25s total, never exceeds daemon timeout)
+fetch_index_fast() {
+    local url="$1" dst="$2" max_sz="${3:-5242880}" hdr_override="${4:-}"
+    if [[ "$url" == file://* ]]; then
+        local fp="${url#file://}"
+        [ -f "$fp" ] || return 1
+        cp -f "$fp" "$dst"
+        return 0
+    fi
+    local chdr="$hdr_override"
+    if [ -z "$chdr" ]; then chdr="$(plaidbox_client_hdr)"; fi
+    cf_prepare_curl_opts "$url"
+    if curl -fsSL --http1.1 --connect-timeout 5 --max-time 12 --max-filesize "$max_sz" \
+        ${CF_CURL_OPTS[@]+"${CF_CURL_OPTS[@]}"} -H "$chdr" -o "$dst" "$url" 2>/dev/null; then
+        return 0
+    fi
+    local failed_ip="$CF_ACTIVE_IP"
+    if [ -n "$failed_ip" ]; then
+        cf_invalidate_cache
+        cf_prepare_curl_opts "$url" "$failed_ip"
+        rm -f "$dst" 2>/dev/null || true
+        if curl -fsSL --http1.1 --connect-timeout 5 --max-time 12 --max-filesize "$max_sz" \
+            ${CF_CURL_OPTS[@]+"${CF_CURL_OPTS[@]}"} -H "$chdr" -o "$dst" "$url" 2>/dev/null; then
+            return 0
+        fi
+    fi
+    rm -f "$dst" 2>/dev/null || true
+    return 1
+}
+
+# Ultra-fast non-blocking fetch for optional cosmetic app icons (single 8s cap, never stalls source sync)
+fetch_icon_fast() {
+    local url="$1" dst="$2" max_sz="${3:-262144}" hdr_override="${4:-}"
+    if [[ "$url" == file://* ]]; then
+        local fp="${url#file://}"
+        [ -f "$fp" ] || return 1
+        cp -f "$fp" "$dst"
+        return 0
+    fi
+    local chdr="$hdr_override"
+    if [ -z "$chdr" ]; then chdr="$(plaidbox_client_hdr)"; fi
+    cf_prepare_curl_opts "$url"
+    curl -fsSL --http1.1 --connect-timeout 4 --max-time 8 --max-filesize "$max_sz" \
+        ${CF_CURL_OPTS[@]+"${CF_CURL_OPTS[@]}"} -H "$chdr" -o "$dst" "$url" 2>/dev/null && return 0
+    rm -f "$dst" 2>/dev/null || true
+    return 1
+}
+
 emit_source_patch() {
     local patch_out="$1" sid="$2" ok_b="$3" ts="$4" st="$5" tr="${6:-}" fp="${7:-}" sm="${8:-}" rn="${9:-}"
     if [ -n "$patch_out" ]; then
@@ -998,6 +1046,7 @@ emit_source_patch() {
 sync_one_source() {
     local sid="$1"
     local patch_out="${2:-}"
+    local prefetch_dir="${3:-}"
     local src_json
     src_json="$(jq -c --arg id "$sid" '.sources[] | select(.id == $id)' "$SOURCES_FILE")"
     [ -n "$src_json" ] || return 1
@@ -1025,8 +1074,17 @@ sync_one_source() {
     local now_ts
     now_ts="$(date -Iseconds)"
 
+    # Reuse already-fetched index/sig from cmd_source_add to avoid double network fetch
+    if [ -n "$prefetch_dir" ] && [ -s "$prefetch_dir/index.json" ]; then
+        cp -f "$prefetch_dir/index.json" "$idx_tmp"
+        if [ -s "$prefetch_dir/index.json.sig" ]; then
+            cp -f "$prefetch_dir/index.json.sig" "$sig_tmp"
+        fi
+        got_idx=1
+    fi
+
     # Fast path: Conditional HTTP 304 Not Modified via ETag when cached index & etag exist
-    if [[ "$url" == http://* || "$url" == https://* ]] && [ -s "$cached_idx" ] && [ -s "$cached_etag" ]; then
+    if [ "$got_idx" -ne 1 ] && [[ "$url" == http://* || "$url" == https://* ]] && [ -s "$cached_idx" ] && [ -s "$cached_etag" ]; then
         local cur_etag hcode
         cur_etag="$(cat "$cached_etag" 2>/dev/null | tr -d '\r\n' || true)"
         if [ -n "$cur_etag" ]; then
@@ -1035,7 +1093,7 @@ sync_one_source() {
                 ${CF_CURL_OPTS[@]+"${CF_CURL_OPTS[@]}"} -H "$client_hdr" -H "If-None-Match: $cur_etag" \
                 -D "$hdr_tmp" -w '%{http_code}' -o "$idx_tmp" "$url" 2>/dev/null || echo 000)"
             if [ "$hcode" = "304" ]; then
-                # Check if any icon is missing; only fetch missing icons
+                # Check if any icon is missing; only fetch missing icons with bounded 8s timeout
                 local miss_rows aid iurl
                 miss_rows="$(jq -r '.packages | unique_by(.app_id)[] | "\(.app_id)|\(.icon_url // "")"' "$cached_idx" 2>/dev/null || true)"
                 mkdir -p "$CACHE_DIR/icons/$sid"
@@ -1044,7 +1102,7 @@ sync_one_source() {
                     valid_id "$aid" || continue
                     if ! is_valid_icon_file "$CACHE_DIR/icons/$sid/${aid}.png"; then
                         local itmp="$tmpd/icon_${aid}"
-                        if fetch_url_to_file "$iurl" "$itmp" 262144 "$client_hdr" && is_valid_icon_file "$itmp"; then
+                        if fetch_icon_fast "$iurl" "$itmp" 262144 "$client_hdr" && is_valid_icon_file "$itmp"; then
                             cp -f "$itmp" "$CACHE_DIR/icons/$sid/${aid}.png"
                         fi
                     fi
@@ -1061,7 +1119,7 @@ sync_one_source() {
                 return 0
             elif [ "$hcode" = "200" ] && [ -s "$idx_tmp" ]; then
                 got_idx=1
-                fetch_url_to_file "${url}.sig" "$sig_tmp" 4096 "$client_hdr" || true
+                fetch_index_fast "${url}.sig" "$sig_tmp" 4096 "$client_hdr" || true
             fi
         fi
     fi
@@ -1203,7 +1261,7 @@ sync_one_source() {
         elif [ -n "$iurl" ] && ! is_valid_icon_file "$CACHE_DIR/icons/$sid/${aid}.png"; then
             (
                 local itmp="$tmpd/icon_${aid}"
-                if fetch_url_to_file "$iurl" "$itmp" 262144 "$client_hdr" && is_valid_icon_file "$itmp"; then
+                if fetch_icon_fast "$iurl" "$itmp" 262144 "$client_hdr" && is_valid_icon_file "$itmp"; then
                     cp -f "$itmp" "$CACHE_DIR/icons/$sid/${aid}.png"
                 fi
             ) &
@@ -1235,16 +1293,20 @@ sync_ui_prefs_to_run() {
 }
 
 get_ui_theme_json() {
-    local prefs='{"theme_mode":"auto","privacy_hide_all_capsules":false,"hidden_capsules":[],"error_report_enabled":false}'
+    local prefs='{"theme_mode":"auto","language":"auto","resolved_language":"zh-CN","privacy_hide_all_capsules":false,"hidden_capsules":[],"error_report_enabled":false,"auto_self_update":true}'
     if [ -f "$UI_PREFS_FILE" ]; then prefs="$(cat "$UI_PREFS_FILE" 2>/dev/null || echo "$prefs")"; fi
     local vtheme='{"vehicle_theme":"day","is_day":true,"luma":223,"bg_hex":"#dfe0df","source":"default"}'
     if [ -f "$RUN_UI_THEME" ]; then vtheme="$(cat "$RUN_UI_THEME" 2>/dev/null || echo "$vtheme")"; fi
     jq -nc --argjson p "$prefs" --argjson v "$vtheme" '
         ($p.theme_mode // "auto") as $mode |
+        ($p.language // "auto") as $lang |
+        ($p.resolved_language // (if (($lang | ascii_downcase) | startswith("zh")) then "zh-CN" elif $lang == "auto" then "zh-CN" else "en" end)) as $rlang |
         ($v.vehicle_theme // (if ($v.is_day == false) then "night" else "day" end)) as $vt |
         (if $mode == "day" then true elif $mode == "night" then false else ($vt != "night") end) as $eff_day |
         {
             mode: $mode,
+            language: $lang,
+            resolved_language: $rlang,
             vehicle_theme: $vt,
             effective_theme: (if $eff_day then "day" else "night" end),
             is_day: $eff_day,
@@ -1252,7 +1314,8 @@ get_ui_theme_json() {
             bg_hex: ($v.bg_hex // "#dfe0df"),
             privacy_hide_all_capsules: ($p.privacy_hide_all_capsules == true),
             hidden_capsules: ($p.hidden_capsules // []),
-            error_report_enabled: ($p.error_report_enabled == true)
+            error_report_enabled: ($p.error_report_enabled == true),
+            auto_self_update: (if $p.auto_self_update == false then false else true end)
         }
     '
 }
@@ -1782,19 +1845,35 @@ detect_vehicle_profile() {
     if [ -f "$MOCK_PROFILE_FILE" ]; then
         jq '. + {is_mock: true}' "$MOCK_PROFILE_FILE" 2>/dev/null && return 0
     fi
-    if [ -s "$DETECTED_PROFILE_FILE" ] && jq -e 'type == "object" and .profile_schema == 2' "$DETECTED_PROFILE_FILE" >/dev/null 2>&1; then
+    if [ -s "$DETECTED_PROFILE_FILE" ] && jq -e 'type == "object" and .profile_schema == 3' "$DETECTED_PROFILE_FILE" >/dev/null 2>&1; then
         cat "$DETECTED_PROFILE_FILE"
         return 0
     fi
 
-    local platform cpu_vendor cpu_model flags isa_level fw_raw fw_ver glibc_ver chrom_maj chassis vmodel orient region
-    platform="$(cat /etc/product-platform 2>/dev/null | tr -d ' \r\n' || true)"
+    local p_token p_family platform cpu_vendor cpu_model flags isa_level fw_raw fw_ver glibc_ver chrom_maj chassis vmodel orient region
+    p_token="$(cat /etc/product-platform 2>/dev/null | tr -d ' \r\n' || true)"
+    p_family="$(cat /etc/product 2>/dev/null | tr -d ' \r\n' || true)"
     cpu_vendor="$(awk -F: '/vendor_id/ {gsub(/^[ \t]+/, "", $2); print $2; exit}' /proc/cpuinfo 2>/dev/null || echo 'Unknown')"
     cpu_model="$(awk -F: '/model name/ {gsub(/^[ \t]+/, "", $2); print $2; exit}' /proc/cpuinfo 2>/dev/null || echo 'x86_64')"
     flags="$(awk -F: '/^flags/ {print $2; exit}' /proc/cpuinfo 2>/dev/null || true)"
-    if [ -z "$platform" ]; then
-        if echo "$cpu_vendor" | grep -qi "Intel"; then platform="ice"; else platform="infoz"; fi
-    fi
+
+    # Normalize hardware revision tokens (e.g. Intel MCU2 `mrb`) back to canonical product family (`ice`/`infoz`/`krk2e`/`mcu`)
+    platform="$p_token"
+    case "$platform" in
+        ice|infoz|krk2e|mcu) ;;
+        *)
+            case "$p_family" in
+                ice|infoz|krk2e|mcu) platform="$p_family" ;;
+                *)
+                    if [ "$p_token" = "mrb" ] || echo "$cpu_vendor $cpu_model" | grep -qiE 'Intel|Atom'; then
+                        platform="ice"
+                    else
+                        platform="infoz"
+                    fi
+                    ;;
+            esac
+            ;;
+    esac
 
     isa_level="x86-64-v1"
     if echo "$flags" | grep -qw "sse4_2" && echo "$flags" | grep -qw "popcnt"; then
@@ -1880,17 +1959,23 @@ detect_vehicle_profile() {
     fi
 
     local p_label="AMD Ryzen (infoz)"
-    if [ "$platform" = "ice" ]; then p_label="Intel Atom (ice)"; fi
-    if [ "$platform" = "mcu" ]; then p_label="Tegra (mcu)"; fi
+    case "$platform" in
+        ice)   p_label="Intel Atom (ice)" ;;
+        mcu)   p_label="Tegra (mcu)" ;;
+        krk2e) p_label="AMD Ryzen (krk2e)" ;;
+        *)     p_label="AMD Ryzen (infoz)" ;;
+    esac
 
     jq -n \
-        --arg plat "$platform" --arg plbl "$p_label" --arg cv "$cpu_vendor" --arg cm "$cpu_model" \
+        --arg plat "$platform" --arg plbl "$p_label" --arg ptok "$p_token" --arg pfam "$p_family" \
+        --arg cv "$cpu_vendor" --arg cm "$cpu_model" \
         --arg isa "$isa_level" --arg fw "$fw_ver" --arg fwr "$fw_raw" \
         --arg gl "$glibc_ver" --argjson ch "$chrom_maj" \
         --arg vm "$vmodel" --arg chs "$chassis" --arg ori "$orient" --arg reg "$region" \
         '{
-            profile_schema: 2,
-            platform: $plat, platform_label: $plbl, cpu_vendor: $cv, cpu_model: $cm,
+            profile_schema: 3,
+            platform: $plat, platform_label: $plbl, platform_token: $ptok, product_family: $pfam,
+            cpu_vendor: $cv, cpu_model: $cm,
             cpu_isa_level: $isa, firmware_version: $fw, firmware_raw: $fwr,
             glibc_version: $gl, chromium_major: $ch,
             vehicle_model: $vm, chassis: $chs, screen_orientation: $ori,
@@ -1972,10 +2057,13 @@ cmd_prefs_set() {
     acquire_state_lock
     local req="${1:-}"
     [ -f "$req" ] || die_json 1 "缺少偏好设置参数"
-    local has_tm tm has_ha ha has_er er
+    local has_tm tm has_ha ha has_er er has_asu asu has_lang lang has_rlang rlang
     has_tm="$(jq -r 'has("theme_mode")' "$req")"
     has_ha="$(jq -r 'has("privacy_hide_all_capsules")' "$req")"
     has_er="$(jq -r 'has("error_report_enabled")' "$req")"
+    has_asu="$(jq -r 'has("auto_self_update")' "$req")"
+    has_lang="$(jq -r 'has("language")' "$req")"
+    has_rlang="$(jq -r 'has("resolved_language")' "$req")"
     local tmp="${UI_PREFS_FILE}.tmp.$$"
     cp -f "$UI_PREFS_FILE" "$tmp"
     if [ "$has_tm" = "true" ]; then
@@ -1986,6 +2074,25 @@ cmd_prefs_set() {
         esac
         jq --arg m "$tm" '.theme_mode = $m' "$tmp" > "${tmp}.2" && mv -f "${tmp}.2" "$tmp"
     fi
+    if [ "$has_lang" = "true" ]; then
+        lang="$(jq -r '.language // "auto"' "$req")"
+        if [ "$lang" != "auto" ] && ! [[ "$lang" =~ ^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$ ]]; then
+            rm -f "$tmp"
+            die_json 1 "无效语言设置: $lang"
+        fi
+        jq --arg l "$lang" '.language = $l' "$tmp" > "${tmp}.2" && mv -f "${tmp}.2" "$tmp"
+        if [ "$lang" != "auto" ] && [ "$has_rlang" != "true" ]; then
+            jq --arg rl "$lang" '.resolved_language = $rl' "$tmp" > "${tmp}.2" && mv -f "${tmp}.2" "$tmp"
+        fi
+    fi
+    if [ "$has_rlang" = "true" ]; then
+        rlang="$(jq -r '.resolved_language // ""' "$req")"
+        if ! [[ "$rlang" =~ ^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8})?$ ]]; then
+            rm -f "$tmp"
+            die_json 1 "无效解析语言: $rlang"
+        fi
+        jq --arg rl "$rlang" '.resolved_language = $rl' "$tmp" > "${tmp}.2" && mv -f "${tmp}.2" "$tmp"
+    fi
     if [ "$has_ha" = "true" ]; then
         ha="$(jq -r 'if .privacy_hide_all_capsules == true then "true" else "false" end' "$req")"
         jq --argjson h "$ha" '.privacy_hide_all_capsules = $h' "$tmp" > "${tmp}.2" && mv -f "${tmp}.2" "$tmp"
@@ -1994,25 +2101,61 @@ cmd_prefs_set() {
         er="$(jq -r 'if .error_report_enabled == true then "true" else "false" end' "$req")"
         jq --argjson e "$er" '.error_report_enabled = $e' "$tmp" > "${tmp}.2" && mv -f "${tmp}.2" "$tmp"
     fi
+    if [ "$has_asu" = "true" ]; then
+        asu="$(jq -r 'if .auto_self_update == false then "false" else "true" end' "$req")"
+        jq --argjson a "$asu" '.auto_self_update = $a' "$tmp" > "${tmp}.2" && mv -f "${tmp}.2" "$tmp"
+    fi
     mv -f "$tmp" "$UI_PREFS_FILE"
     sync_ui_prefs_to_run
-    local ut
+    local ut eff_rl is_en=0
     ut="$(get_ui_theme_json)"
+    eff_rl="$(echo "$ut" | jq -r '.resolved_language // "zh-CN"')"
+    case "$eff_rl" in
+        zh|zh-*|ZH|ZH-*) is_en=0 ;;
+        *) is_en=1 ;;
+    esac
     local msg="已保存界面偏好设置"
-    if [ "$has_tm" = "true" ]; then
-        case "$tm" in
-            auto)  msg="主题已切换为：自动跟随车机昼夜" ;;
-            day)   msg="主题已切换为：强制日间模式" ;;
-            night) msg="主题已切换为：强制夜间模式" ;;
-        esac
+    [ "$is_en" -eq 1 ] && msg="Preferences saved"
+    if [ "$has_lang" = "true" ]; then
+        if [ "$is_en" -eq 1 ]; then
+            case "$lang" in
+                auto) msg="Language set to: Follow System (${eff_rl})" ;;
+                *)    msg="Language switched to: English (${lang})" ;;
+            esac
+        else
+            case "$lang" in
+                auto) msg="语言已切换为：跟随系统 (${eff_rl})" ;;
+                *)    msg="语言已切换为：简体中文 (${lang})" ;;
+            esac
+        fi
+    elif [ "$has_tm" = "true" ]; then
+        if [ "$is_en" -eq 1 ]; then
+            case "$tm" in
+                auto)  msg="Theme set to: Follow Vehicle Day/Night" ;;
+                day)   msg="Theme set to: Force Light Mode" ;;
+                night) msg="Theme set to: Force Dark Mode" ;;
+            esac
+        else
+            case "$tm" in
+                auto)  msg="主题已切换为：自动跟随车机昼夜" ;;
+                day)   msg="主题已切换为：强制日间模式" ;;
+                night) msg="主题已切换为：强制夜间模式" ;;
+            esac
+        fi
     elif [ "$has_er" = "true" ]; then
         if [ "$er" = "true" ]; then
-            msg="已开启遇错自动上报（异常发生时自动脱敏回传诊断日志）"
+            msg="$( [ "$is_en" -eq 1 ] && echo "Automatic error reporting enabled (anonymized diagnostics)" || echo "已开启遇错自动上报（异常发生时自动脱敏回传诊断日志）" )"
         else
-            msg="已关闭遇错自动上报"
+            msg="$( [ "$is_en" -eq 1 ] && echo "Automatic error reporting disabled" || echo "已关闭遇错自动上报" )"
+        fi
+    elif [ "$has_asu" = "true" ]; then
+        if [ "$asu" = "true" ]; then
+            msg="$( [ "$is_en" -eq 1 ] && echo "Silent background auto-update enabled (updates when idle in Park)" || echo "已开启后台空闲自动更新商店（驻车 P 档离前台静默升级）" )"
+        else
+            msg="$( [ "$is_en" -eq 1 ] && echo "Background auto-update disabled (manual updates only)" || echo "已关闭后台自动更新商店（仅手动点击升级）" )"
         fi
     fi
-    jq -n --argjson ut "$ut" --arg msg "$msg" '{ok:true, ui_theme:$ut, error_report_enabled:($ut.error_report_enabled == true), message:$msg}'
+    jq -n --argjson ut "$ut" --arg msg "$msg" '{ok:true, ui_theme:$ut, language:$ut.language, resolved_language:$ut.resolved_language, error_report_enabled:($ut.error_report_enabled == true), auto_self_update:($ut.auto_self_update != false), message:$msg}'
 }
 
 cmd_capsule_visibility() {
@@ -2657,8 +2800,9 @@ stop_daemon() {
 }
 
 get_gear_state() {
+    local mode="${1:-}"
     local cache_f="$RUN_DIR/gear.cache"
-    if [ "${1:-}" != "--nocache" ] && [ -s "$cache_f" ]; then
+    if [ "$mode" != "--nocache" ] && [ "$mode" != "--strict" ] && [ -s "$cache_f" ]; then
         local now_s mtime_s
         now_s="$(date +%s)"
         mtime_s="$(stat -c '%Y' "$cache_f" 2>/dev/null || echo 0)"
@@ -2673,6 +2817,12 @@ get_gear_state() {
         if [ -z "$gear" ] || [ "$gear" = "<invalid>" ]; then
             gear="$(timeout 1 /usr/local/bin/get-local-dv CenterDisplay GUI_shiftState 2>/dev/null | sed -n "s/.*'\([^']*\)'.*/\1/p" | head -n 1 || true)"
         fi
+        if [ "$mode" = "--strict" ]; then
+            if [ -z "$gear" ] || [ "$gear" = "<invalid>" ]; then
+                echo "UNKNOWN"
+                return 0
+            fi
+        fi
     fi
     if [ -z "$gear" ]; then gear="P"; fi
     printf '%s\n' "$gear" > "${cache_f}.tmp.$$" 2>/dev/null && mv -f "${cache_f}.tmp.$$" "$cache_f" 2>/dev/null || true
@@ -2680,7 +2830,21 @@ get_gear_state() {
 }
 
 cmd_check_park() {
+    local mode="${1:-}"
     local gear
+    if [ "$mode" = "--strict" ]; then
+        gear="$(get_gear_state --strict)"
+        case "$gear" in
+            P|Park|PARK)
+                echo "PARK ($gear)"
+                return 0
+                ;;
+            *)
+                echo "NOT_PARK ($gear)" >&2
+                return 1
+                ;;
+        esac
+    fi
     gear="$(get_gear_state)"
     case "$gear" in
         P|Park|PARK|"<invalid>"|"")
@@ -2830,6 +2994,35 @@ check_usb_safe_mode() {
     return 1
 }
 
+check_usb_reset_breaker() {
+    # Fast O(1) root-only check for physical USB recovery flag (PLAIDBOX_RESET / PLAIDBOX_FORCE).
+    # Allows USB-only owners to reset a tripped 2/2 circuit breaker without interactive SSH.
+    local d fn
+    for d in /media /media/* /mnt/usb /mnt/usb[-_0-9]* /mnt/media/* /run/media/* /run/media/*/*; do
+        [ -d "$d" ] || continue
+        case "$d" in
+            *dashcam*|*ecryptfs*|*crypto*|*TeslaCam*|*lightshow*|*LightShow*|*update*) continue ;;
+        esac
+        for fn in PLAIDBOX_RESET PLAIDBOX_RESET.txt plaidbox_reset plaidbox_reset.txt PLAIDBOX_FORCE PLAIDBOX_FORCE.txt; do
+            if timeout 1 test -e "$d/$fn" 2>/dev/null; then
+                echo "$d/$fn"
+                return 0
+            fi
+        done
+    done
+    return 1
+}
+
+consume_usb_reset_flag() {
+    local hit="${1:-}"
+    [ -n "$hit" ] || return 0
+    mv -f "$hit" "${hit}.done" 2>/dev/null || rm -f "$hit" 2>/dev/null || true
+}
+
+get_kernel_boot_id() {
+    cat /proc/sys/kernel/random/boot_id 2>/dev/null | tr -d ' \r\n' || echo ""
+}
+
 update_autostart_json() {
     local jq_expr="$1"
     shift
@@ -2839,13 +3032,14 @@ update_autostart_json() {
 }
 
 cmd_confirm_boot_healthy() {
+    escape_restricted_cgroup
     ensure_dirs
     local wait_sec="${PLAIDBOX_HEALTH_WAIT:-20}"
     echo "[boot-monitor] $(date -Iseconds) waiting ${wait_sec}s to confirm system health..."
     sleep "$wait_sec"
 
     local api_ok=0 ui_ok=0
-    if curl -fsS --max-time 4 http://127.0.0.1:49509/api/v2/status 2>/dev/null | jq -e '.ok == true' >/dev/null 2>&1; then
+    if curl -fsS --max-time 4 -H "X-PlaidBox-Internal: 1" "http://127.0.0.1:49509/api/v2/status?internal=1" 2>/dev/null | jq -e '.ok == true' >/dev/null 2>&1; then
         api_ok=1
     fi
     if pgrep -x Xorg >/dev/null 2>&1 || pgrep -f 'QtCar' >/dev/null 2>&1 || pgrep -f 'qtcar' >/dev/null 2>&1; then
@@ -2862,46 +3056,85 @@ cmd_confirm_boot_healthy() {
 }
 
 cmd_boot_enable() {
+    escape_restricted_cgroup
     ensure_dirs
     acquire_state_lock
-    local now_ts
+    local now_ts cur_boot_id force=0 arg
     now_ts="$(date -Iseconds)"
+    cur_boot_id="$(get_kernel_boot_id)"
+    if [ "${PLAIDBOX_FORCE:-0}" = "1" ]; then force=1; fi
+    for arg in "$@"; do
+        case "$arg" in
+            --force) force=1 ;;
+        esac
+    done
 
     # 1) USB physical kill-switch has highest priority
     local usb_hit=""
-    if usb_hit="$(check_usb_safe_mode early-boot)"; then
+    if [ "$force" -eq 0 ] && usb_hit="$(check_usb_safe_mode early-boot)"; then
         update_autostart_json '. + {safe_mode_tripped:true, usb_safe_mode_detected:true, boot_confirmed:false, last_boot_at:$ts, trip_reason:$r}' \
             --arg ts "$now_ts" \
             --arg r "检测到 U 盘物理安全阀 (${usb_hit})，已跳过开机挂载并保持 100% 原厂系统"
         echo "[PlaidBox SAFE MODE] USB kill-switch detected (${usb_hit}); skipping all overlays."
-        return 0
+        return 21
     fi
 
-    # 2) Respect user autostart toggle
+    # 1b) USB physical recovery reset valve (PLAIDBOX_RESET / PLAIDBOX_FORCE) or explicit --force
+    local usb_reset_hit=""
+    if [ "$force" -eq 0 ] && usb_reset_hit="$(check_usb_reset_breaker)"; then
+        local last_reset_bid
+        last_reset_bid="$(jq -r '.last_usb_reset_boot_id // ""' "$AUTOSTART_FILE")"
+        if [ -z "$cur_boot_id" ] || [ "$cur_boot_id" != "$last_reset_bid" ]; then
+            force=1
+            consume_usb_reset_flag "$usb_reset_hit"
+            update_autostart_json '. + {crash_count:0, safe_mode_tripped:false, usb_safe_mode_detected:false, trip_reason:"", boot_confirmed:true, last_usb_reset_boot_id:$bid}' \
+                --arg bid "$cur_boot_id"
+            echo "[PlaidBox RECOVERY] USB reset flag (${usb_reset_hit}) cleared circuit breaker; resuming mount."
+        fi
+    elif [ "$force" -eq 1 ]; then
+        update_autostart_json '. + {crash_count:0, safe_mode_tripped:false, usb_safe_mode_detected:false, trip_reason:"", boot_confirmed:true}'
+    fi
+
+    # 2) Respect user autostart toggle (unless explicitly forced)
     local auto_en
     auto_en="$(jq -r 'if .enabled == false then "false" else "true" end' "$AUTOSTART_FILE")"
-    if [ "$auto_en" != "true" ]; then
+    if [ "$force" -eq 0 ] && [ "$auto_en" != "true" ]; then
         update_autostart_json '. + {usb_safe_mode_detected:false}'
         echo "[PlaidBox] Autostart disabled by user; skipping boot mount."
-        return 0
+        return 22
     fi
 
-    # 3) Check consecutive crash circuit breaker (default 2/2)
-    local cur_cnt max_cnt
+    # 3) Check consecutive crash circuit breaker (default 2/2) with kernel boot_id deduplication
+    local cur_cnt max_cnt prev_boot_id prev_tripped prev_usb_safe
     cur_cnt="$(jq -r '.crash_count // 0' "$AUTOSTART_FILE")"
     max_cnt="$(jq -r '.max_crashes // 2' "$AUTOSTART_FILE")"
-    if [ "$cur_cnt" -ge "$max_cnt" ]; then
-        update_autostart_json '. + {safe_mode_tripped:true, usb_safe_mode_detected:false, boot_confirmed:false, last_boot_at:$ts, trip_reason:$r}' \
-            --arg ts "$now_ts" \
-            --arg r "连续启动异常熔断 (${cur_cnt}/${max_cnt})，已自动跳过开机挂载以保护原厂车机。请在确认安全后手动重置安全阀。"
-        echo "[PlaidBox CIRCUIT BREAKER] Consecutive crash limit reached (${cur_cnt}/${max_cnt}); skipping all overlays."
-        return 0
+    prev_boot_id="$(jq -r '.last_boot_id // ""' "$AUTOSTART_FILE")"
+    prev_tripped="$(jq -r 'if .safe_mode_tripped == true then "true" else "false" end' "$AUTOSTART_FILE")"
+    prev_usb_safe="$(jq -r 'if .usb_safe_mode_detected == true then "true" else "false" end' "$AUTOSTART_FILE")"
+
+    # If the previous trip was ONLY caused by a USB safe-mode key that has now been unplugged, auto-clear it
+    if [ "$prev_usb_safe" = "true" ] && [ "$cur_cnt" -lt "$max_cnt" ]; then
+        prev_tripped="false"
+        update_autostart_json '. + {safe_mode_tripped:false, usb_safe_mode_detected:false, trip_reason:""}'
     fi
 
-    # 4) Increment crash_count and sync BEFORE mounting anything!
-    local next_cnt=$((cur_cnt + 1))
-    update_autostart_json '. + {crash_count:$c, safe_mode_tripped:false, usb_safe_mode_detected:false, trip_reason:"", boot_confirmed:false, last_boot_at:$ts}' \
-        --argjson c "$next_cnt" --arg ts "$now_ts"
+    if [ "$force" -eq 0 ] && { [ "$prev_tripped" = "true" ] || [ "$cur_cnt" -ge "$max_cnt" ]; }; then
+        update_autostart_json '. + {safe_mode_tripped:true, usb_safe_mode_detected:false, boot_confirmed:false, last_boot_at:$ts, trip_reason:$r}' \
+            --arg ts "$now_ts" \
+            --arg r "连续启动异常熔断 (${cur_cnt}/${max_cnt})，已自动跳过开机挂载以保护原厂车机。在 U 盘根目录新建 PLAIDBOX_RESET 重插或执行 enable --force 即可无损恢复。"
+        echo "[PlaidBox CIRCUIT BREAKER] Consecutive crash limit reached (${cur_cnt}/${max_cnt}); skipping all overlays."
+        return 20
+    fi
+
+    # 4) Increment crash_count at most once per kernel boot_id (repeated USB triggers in one boot are NOT bootloops!)
+    local next_cnt
+    if [ -n "$cur_boot_id" ] && [ "$cur_boot_id" = "$prev_boot_id" ] && [ "$cur_cnt" -gt 0 ]; then
+        next_cnt="$cur_cnt"
+    else
+        next_cnt=$((cur_cnt + 1))
+    fi
+    update_autostart_json '. + {crash_count:$c, safe_mode_tripped:false, usb_safe_mode_detected:false, trip_reason:"", boot_confirmed:false, last_boot_at:$ts, last_boot_id:$bid}' \
+        --argjson c "$next_cnt" --arg ts "$now_ts" --arg bid "$cur_boot_id"
 
     # 5) Activate Pure-Chromium overlays & native runit-supervised daemon (which adopts statusbar & L4 services)
     mark_lifecycle_transition
@@ -2911,12 +3144,12 @@ cmd_boot_enable() {
     start_daemon
     delegate_or_run_subreaper_adopt
 
-    # 6) Spawn detached post-boot stability monitor (20s) to clear crash_count once healthy
+    # 6) Spawn detached post-boot stability monitor (20s) in root cgroup to clear crash_count once healthy
     (
         APPSTORE_LOCK_HELD=0
         export APPSTORE_LOCK_HELD
         exec </dev/null >> "$BOOT_LOG" 2>&1 6>&- 7>&- 8>&- 9>&-
-        nohup /bin/bash "$STORE_DIR/bin/appstore-ctl.sh" confirm-boot-healthy &
+        setsid /bin/bash "$STORE_DIR/bin/appstore-ctl.sh" confirm-boot-healthy &
     )
     echo "PlaidBox v${CUR_VER} boot-enabled (attempt ${next_cnt}/${max_cnt}; 20s stability monitor started)."
 }
@@ -3017,14 +3250,28 @@ cmd_enable() {
                 update_autostart_json '. + {safe_mode_tripped:true, usb_safe_mode_detected:true, trip_reason:$r}' \
                     --arg r "检测到 U 盘物理安全阀 (${usb_hit})，已跳过挂载。拔出 U 盘或使用 enable --force 恢复。"
                 echo "[PlaidBox SAFE MODE] USB kill-switch active (${usb_hit}); refusing to mount without --force."
-                return 0
+                return 21
             fi
         fi
-        local tripped
+        local usb_reset_hit=""
+        if usb_reset_hit="$(check_usb_reset_breaker)"; then
+            consume_usb_reset_flag "$usb_reset_hit"
+            update_autostart_json '. + {crash_count:0, safe_mode_tripped:false, usb_safe_mode_detected:false, trip_reason:"", boot_confirmed:true, last_healthy_at:$ts}' \
+                --arg ts "$(date -Iseconds)"
+            echo "[PlaidBox RECOVERY] USB reset flag (${usb_reset_hit}) cleared circuit breaker."
+        fi
+        local tripped prev_usb_safe cur_cnt max_cnt
         tripped="$(jq -r 'if .safe_mode_tripped == true then "true" else "false" end' "$AUTOSTART_FILE")"
+        prev_usb_safe="$(jq -r 'if .usb_safe_mode_detected == true then "true" else "false" end' "$AUTOSTART_FILE")"
+        cur_cnt="$(jq -r '.crash_count // 0' "$AUTOSTART_FILE")"
+        max_cnt="$(jq -r '.max_crashes // 2' "$AUTOSTART_FILE")"
+        if [ "$prev_usb_safe" = "true" ] && [ "$cur_cnt" -lt "$max_cnt" ]; then
+            tripped="false"
+            update_autostart_json '. + {safe_mode_tripped:false, usb_safe_mode_detected:false, trip_reason:""}'
+        fi
         if [ "$tripped" = "true" ]; then
-            echo "[PlaidBox SAFE MODE] Breaker is tripped; refusing to mount without --force."
-            return 0
+            echo "[PlaidBox SAFE MODE] Breaker is tripped; refusing to mount without --force (or USB PLAIDBOX_RESET)."
+            return 20
         fi
     fi
     mark_lifecycle_transition
@@ -3178,17 +3425,18 @@ cmd_source_add() {
         fi
     fi
 
-    # Fetch remote index first to inspect repo.id and verify signature before adding
+    # Fetch remote index + optional signature once with bounded timeout (<= 25s) and reuse in sync_one_source
     local tmpd
     tmpd="$(mktemp -d /run/appstore/addsrc.XXXXXX)"
-    if ! fetch_url_to_file "$url" "$tmpd/index.json" 5242880; then
+    if ! fetch_index_fast "$url" "$tmpd/index.json" 5242880; then
         rm -rf "$tmpd"
-        die_json 1 "无法连接软件源地址: $url"
+        die_json 1 "无法连接软件源地址（超时或不可达）: $url"
     fi
     if ! jq -e '.schema == "tesla-appstore-index/v2" and (.packages | type == "array")' "$tmpd/index.json" >/dev/null 2>&1; then
         rm -rf "$tmpd"
         die_json 1 "该地址不是有效的 TeslaRepoIndex v2 (index.json)"
     fi
+    fetch_index_fast "${url}.sig" "$tmpd/index.json.sig" 4096 || true
 
     local r_id r_name
     r_id="$(jq -r '.repo.id // ""' "$tmpd/index.json")"
@@ -3199,7 +3447,6 @@ cmd_source_add() {
     [ "$sid" != "official" ] || sid="custom-official"
     valid_id "$sid" || { rm -rf "$tmpd"; die_json 1 "无效的源 ID: $sid"; }
     [ -n "$name" ] || name="${r_name:-$sid}"
-    rm -rf "$tmpd"
 
     local tmp="${SOURCES_FILE}.tmp.$$"
     jq --arg id "$sid" --arg name "$name" --arg url "$url" '
@@ -3210,11 +3457,13 @@ cmd_source_add() {
         }])
     ' "$SOURCES_FILE" > "$tmp" && mv -f "$tmp" "$SOURCES_FILE"
 
-    if sync_one_source "$sid"; then
+    if sync_one_source "$sid" "" "$tmpd"; then
+        rm -rf "$tmpd"
         local added
         added="$(jq -c --arg id "$sid" '.sources[] | select(.id == $id)' "$SOURCES_FILE")"
         jq -n --argjson src "$added" '{ok:true, source:$src, message:("已添加并同步软件源：" + $src.name + " (" + $src.last_status + ")")}'
     else
+        rm -rf "$tmpd"
         local err
         err="$(jq -r --arg id "$sid" '.sources[] | select(.id==$id) | .last_status' "$SOURCES_FILE")"
         die_json 1 "软件源验签或同步失败：$err"
@@ -4295,19 +4544,33 @@ cmd_job_cancel() {
         if [ -n "$jid" ] && [ "$bjid" != "$jid" ]; then continue; fi
         if [ -z "$jid" ] && [ -n "$app_id" ] && [ "$jaid" != "$app_id" ]; then continue; fi
         local pfile="$JOBS_DIR/${bjid}.pid"
+        # Mark cancelled BEFORE signaling worker so EXIT trap & download loop never overwrite or false-report job-crash
+        : > "$JOBS_DIR/${bjid}.cancelled" 2>/dev/null || true
+        rm -f "$JOBS_DIR/${bjid}.req" 2>/dev/null || true
         if [ -f "$pfile" ]; then
-            local wpid
+            local wpid wcmd
             wpid="$(cat "$pfile" 2>/dev/null | tr -dc '0-9' || true)"
             if [ -n "$wpid" ] && kill -0 "$wpid" 2>/dev/null; then
-                pkill -TERM -P "$wpid" 2>/dev/null || true
-                kill -TERM "$wpid" 2>/dev/null || true
-                sleep 0.1
-                pkill -KILL -P "$wpid" 2>/dev/null || true
-                kill -KILL "$wpid" 2>/dev/null || true
+                wcmd="$(tr '\0' ' ' < "/proc/${wpid}/cmdline" 2>/dev/null || true)"
+                if [[ "$wcmd" == *job-worker-install* ]]; then
+                    kill -TERM -- "-$wpid" 2>/dev/null || true
+                    kill -TERM "$wpid" 2>/dev/null || true
+                    pkill -TERM -P "$wpid" 2>/dev/null || true
+                    local _wt
+                    for _wt in 1 2 3 4 5; do
+                        kill -0 "$wpid" 2>/dev/null || break
+                        sleep 0.1
+                    done
+                    if kill -0 "$wpid" 2>/dev/null; then
+                        kill -KILL -- "-$wpid" 2>/dev/null || true
+                        pkill -KILL -P "$wpid" 2>/dev/null || true
+                        kill -KILL "$wpid" 2>/dev/null || true
+                    fi
+                fi
             fi
             rm -f "$pfile" 2>/dev/null || true
         fi
-        rm -f "$JOBS_DIR/${bjid}.req" "$CACHE_DIR/pkgs/.${bjid}.part" 2>/dev/null || true
+        # Write terminal cancelled state AFTER worker is confirmed dead so no 250ms progress tick can race-overwrite it
         local tmp_c="${jf}.cancel.$$"
         if jq --argjson fin "$now_ep" --arg upd "$(date -Iseconds)" '
             . + {phase:"error", phase_label:"已取消", done:true, ok:false, speed_bps:0, speed_human:"0 B/s", message:"已取消下载任务，可随时重试", updated_at:$upd, finished_epoch:$fin}
@@ -4316,6 +4579,7 @@ cmd_job_cancel() {
         else
             rm -f "$tmp_c" "$jf" 2>/dev/null || true
         fi
+        rm -f "$CACHE_DIR/pkgs/.${bjid}.part" "$JOBS_DIR/${bjid}.cancelled" 2>/dev/null || true
         cancelled=$((cancelled + 1))
     done
     jq -n --argjson c "$cancelled" '{ok:true, cancelled:$c, message:"已取消下载任务，可重新点击安装"}'
@@ -4470,15 +4734,44 @@ JW_SPEC=""
 JW_PART_FILE=""
 JW_INST_TMP=""
 JW_UNPACK_DIR=""
+JW_CURL_PID=""
 JW_LAST_LINE=0
+JW_SIGNAL=""
+
+is_lifecycle_transition_active() {
+    local lt="$RUN_DIR/lifecycle.transition"
+    [ -f "$lt" ] || return 1
+    local now_s mtime_s
+    now_s="$(date +%s)"
+    mtime_s="$(stat -c '%Y' "$lt" 2>/dev/null || echo 0)"
+    [ $((now_s - mtime_s)) -lt 45 ]
+}
 
 job_worker_cleanup_trap() {
     local exit_rc=$?
     set +eu
+    if [ -n "${JW_CURL_PID:-}" ] && kill -0 "$JW_CURL_PID" 2>/dev/null; then
+        kill -TERM "$JW_CURL_PID" 2>/dev/null || true
+        kill -KILL "$JW_CURL_PID" 2>/dev/null || true
+    fi
+    JW_CURL_PID=""
     if [ "${JW_TERMINAL_WRITTEN:-0}" -ne 1 ] && [ -n "${JW_JID:-}" ]; then
-        local reason="后台下载异常中断 (line=${JW_LAST_LINE:-0}, rc=${exit_rc})，请点击重试"
-        write_job_json "$JW_JID" "${JW_APP_ID:-unknown}" "${JW_SID:-official}" "${JW_PVER:-}" "error" "下载中断" 0 0 "${JW_TOTAL_SZ:-0}" 0 true false "$reason" "${JW_STARTED_AT:-}" "$(date +%s)" 2>/dev/null || true
-        report_auto_error_bg "job-crash" "${JW_APP_ID:-unknown}" "$exit_rc" "$reason"
+        local jf="$JOBS_DIR/${JW_JID}.json"
+        local is_cancelled=0
+        if [ -f "$JOBS_DIR/${JW_JID}.cancelled" ]; then
+            is_cancelled=1
+        elif [ -f "$jf" ] && jq -e '.done == true and (.phase_label == "已取消")' "$jf" >/dev/null 2>&1; then
+            is_cancelled=1
+        fi
+        if [ "$is_cancelled" -eq 1 ]; then
+            rm -f "$JOBS_DIR/${JW_JID}.cancelled" 2>/dev/null || true
+        elif [ -n "${JW_SIGNAL:-}" ] && is_lifecycle_transition_active; then
+            write_job_json "$JW_JID" "${JW_APP_ID:-unknown}" "${JW_SID:-official}" "${JW_PVER:-}" "error" "已暂停" 0 0 "${JW_TOTAL_SZ:-0}" 0 true false "商店服务重载，下载已暂停，请点击重试" "${JW_STARTED_AT:-}" "$(date +%s)" 2>/dev/null || true
+        else
+            local reason="后台下载异常中断 (line=${JW_LAST_LINE:-0}, rc=${exit_rc}${JW_SIGNAL:+, sig=${JW_SIGNAL}})，请点击重试"
+            write_job_json "$JW_JID" "${JW_APP_ID:-unknown}" "${JW_SID:-official}" "${JW_PVER:-}" "error" "下载中断" 0 0 "${JW_TOTAL_SZ:-0}" 0 true false "$reason" "${JW_STARTED_AT:-}" "$(date +%s)" 2>/dev/null || true
+            report_auto_error_bg "job-crash" "${JW_APP_ID:-unknown}" "$exit_rc" "$reason"
+        fi
     fi
     if [ -n "${JW_PFILE:-}" ]; then rm -f "$JW_PFILE" 2>/dev/null || true; fi
     if [ -n "${JW_SPEC:-}" ]; then rm -f "$JW_SPEC" 2>/dev/null || true; fi
@@ -4492,6 +4785,7 @@ cmd_job_worker_install() {
     ensure_dirs fast
     JW_TERMINAL_WRITTEN=0
     JW_LAST_LINE=0
+    JW_SIGNAL=""
     JW_JID="${1:-}"
     JW_SPEC="$JOBS_DIR/${JW_JID}.req"
     JW_PFILE="$JOBS_DIR/${JW_JID}.pid"
@@ -4506,6 +4800,7 @@ cmd_job_worker_install() {
     printf '%s\n' "$$" > "${pfile}.tmp.$$" && mv -f "${pfile}.tmp.$$" "$pfile"
 
     trap 'JW_LAST_LINE=$LINENO' ERR
+    trap 'JW_SIGNAL=TERM; exit 143' TERM INT HUP
     trap job_worker_cleanup_trap EXIT
 
     local entry perm_override rate_limit started_at
@@ -4613,9 +4908,14 @@ cmd_job_worker_install() {
             fi
             curl "${curl_args[@]}" "$purl" >/dev/null 2>&1 &
             local cpid=$!
+            JW_CURL_PID="$cpid"
             local tick=0
             while kill -0 "$cpid" 2>/dev/null; do
-                sleep 0.25
+                { sleep 0.25; } 2>/dev/null || true
+                if [ -f "$JOBS_DIR/${jid}.cancelled" ]; then
+                    kill -TERM "$cpid" 2>/dev/null || true
+                    exit 143
+                fi
                 tick=$((tick + 1))
                 cur_bytes=0
                 if [ -f "$part_file" ]; then
@@ -4645,6 +4945,7 @@ cmd_job_worker_install() {
             done
             dl_rc=0
             wait "$cpid" 2>/dev/null || dl_rc=$?
+            JW_CURL_PID=""
             if [ "$dl_rc" -eq 0 ] && [ -s "$part_file" ]; then
                 dl_ok=1
                 break
@@ -5762,9 +6063,192 @@ cmd_pair_confirm() {
     fi
 }
 
-# --- Atomic A/B Hot Self-Upgrade with --self-test & 5s Watchdog Auto-Rollback ---
+# --- Atomic A/B Hot Self-Upgrade with --self-test, 5s Watchdog Auto-Rollback & Silent Idle Auto-Update ---
+stage_self_update_release() {
+    local su_ver="$1" su_url="$2" su_sha="$3"
+    local pkg_tmp="$STORE_DIR/staging/appstore.core-${su_ver}.$$.tpkg.tar.gz"
+    local stage_dir="$STORE_DIR/staging/unpack-${su_ver}.$$"
+    local stage_rel="$STORE_DIR/releases/.${su_ver}.staging.$$"
+    mkdir -p "$STORE_DIR/staging" "$STORE_DIR/releases"
+    STAGE_ERR=""
+    STAGE_ERR_CODE=1
+    STAGE_SELFTEST_OUT=""
+
+    if [ -z "$su_sha" ] || ! [[ "$su_sha" =~ ^[0-9a-fA-F]{64}$ ]]; then
+        STAGE_ERR_CODE=43
+        STAGE_ERR="自升级包缺少有效的 SHA-256 摘要，拒绝升级"
+        return 1
+    fi
+
+    if ! fetch_url_to_file "$su_url" "$pkg_tmp" 33554432; then
+        rm -f "$pkg_tmp"
+        STAGE_ERR="下载自升级包失败: $su_url"
+        return 1
+    fi
+    local got_sha got_sha_lc su_sha_lc
+    got_sha="$(sha256sum "$pkg_tmp" | awk '{print $1}')"
+    got_sha_lc="$(printf '%s' "$got_sha" | tr 'A-F' 'a-f')"
+    su_sha_lc="$(printf '%s' "$su_sha" | tr 'A-F' 'a-f')"
+    if [ "$got_sha_lc" != "$su_sha_lc" ]; then
+        rm -f "$pkg_tmp"
+        STAGE_ERR_CODE=43
+        STAGE_ERR="自升级包 SHA-256 校验失败"
+        return 1
+    fi
+
+    rm -rf "$stage_dir" "$stage_rel"
+    mkdir -p "$stage_dir" "$stage_rel"
+    if ! tar -xzf "$pkg_tmp" -C "$stage_dir" 2>/dev/null; then
+        rm -rf "$stage_dir" "$stage_rel" "$pkg_tmp"
+        STAGE_ERR="自升级包解压失败"
+        return 1
+    fi
+
+    local core_dir="$stage_dir/appstore.core"
+    if [ ! -f "$core_dir/release.manifest.json" ] || [ ! -f "$core_dir/release.manifest.json.sig" ]; then
+        rm -rf "$stage_dir" "$stage_rel" "$pkg_tmp"
+        STAGE_ERR_CODE=43
+        STAGE_ERR="自升级包缺少官方签名清单 (release.manifest.json.sig)"
+        return 1
+    fi
+    if ! verify_ecdsa_sig "$KEYS_DIR/official.pub" "$core_dir/release.manifest.json" "$core_dir/release.manifest.json.sig"; then
+        rm -rf "$stage_dir" "$stage_rel" "$pkg_tmp"
+        STAGE_ERR_CODE=43
+        STAGE_ERR="REJECTED: 自升级包官方 ECDSA 公钥验签失败"
+        return 1
+    fi
+
+    # Bind signed release.manifest.json .version to requested su_ver
+    local man_ver
+    man_ver="$(jq -r '.version // ""' "$core_dir/release.manifest.json" 2>/dev/null || true)"
+    if [ "$man_ver" != "$su_ver" ]; then
+        rm -rf "$stage_dir" "$stage_rel" "$pkg_tmp"
+        STAGE_ERR_CODE=43
+        STAGE_ERR="REJECTED: 签名清单版本号 (${man_ver}) 与目标版本 (${su_ver}) 不一致"
+        return 1
+    fi
+
+    # Verify every file's sha256 listed in signed release.manifest.json and copy ONLY verified safe paths into $stage_rel
+    local verified_cnt=0
+    while IFS='|' read -r relpath fsha; do
+        [ -n "$relpath" ] || continue
+        case "$relpath" in
+            /*|../*|*/../*|*/..|..)
+                rm -rf "$stage_dir" "$stage_rel" "$pkg_tmp"
+                STAGE_ERR_CODE=43
+                STAGE_ERR="REJECTED: 非法清单路径: $relpath"
+                return 1
+                ;;
+        esac
+        local fp="$core_dir/release/$relpath"
+        if [ ! -f "$fp" ] || [ -L "$fp" ] || [ "$(sha256sum "$fp" | awk '{print $1}')" != "$fsha" ]; then
+            rm -rf "$stage_dir" "$stage_rel" "$pkg_tmp"
+            STAGE_ERR_CODE=43
+            STAGE_ERR="自升级包内文件校验失败: $relpath"
+            return 1
+        fi
+        mkdir -p "$stage_rel/$(dirname "$relpath")"
+        cp -a "$fp" "$stage_rel/$relpath"
+        verified_cnt=$((verified_cnt + 1))
+    done < <(jq -r '.files_sha256 | to_entries[] | "\(.key)|\(.value)"' "$core_dir/release.manifest.json")
+
+    if [ "$verified_cnt" -eq 0 ]; then
+        rm -rf "$stage_dir" "$stage_rel" "$pkg_tmp"
+        STAGE_ERR_CODE=43
+        STAGE_ERR="REJECTED: 签名清单文件列表为空"
+        return 1
+    fi
+
+    chmod -R a+rX "$stage_rel"
+    rm -rf "$stage_dir" "$pkg_tmp"
+
+    # Pre-flight self-test of new native C11 daemon BEFORE moving staged slot into releases/$su_ver
+    relax_xpin_if_writable
+    local next_dm="$RUN_DIR/bin/appstore-daemon.next.$$"
+    local next_sb="$RUN_DIR/bin/plaidbox-statusbar.next.$$"
+    cp -f "$stage_rel/bin/appstore-daemon" "$next_dm" 2>/dev/null || true
+    chmod 755 "$next_dm" 2>/dev/null || true
+    local st_out="" st_ok=0
+    if [ -f "$next_dm" ] && st_out="$("$next_dm" --self-test 2>&1)"; then
+        st_ok=1
+    fi
+    rm -f "$next_dm" 2>/dev/null || true
+    if [ "$st_ok" -ne 1 ]; then
+        rm -rf "$stage_rel"
+        STAGE_ERR="新版本预检 (--self-test) 失败，已中止升级：$st_out"
+        return 1
+    fi
+    if [ -f "$stage_rel/bin/plaidbox-statusbar" ]; then
+        cp -f "$stage_rel/bin/plaidbox-statusbar" "$next_sb" 2>/dev/null || true
+        chmod 755 "$next_sb" 2>/dev/null || true
+        local sb_ok=0
+        if [ -f "$next_sb" ] && "$next_sb" --version >/dev/null 2>&1; then
+            sb_ok=1
+        fi
+        rm -f "$next_sb" 2>/dev/null || true
+        if [ "$sb_ok" -ne 1 ]; then
+            rm -rf "$stage_rel"
+            STAGE_ERR="新版本顶栏二进制预检 (--version) 失败，已中止升级"
+            return 1
+        fi
+    fi
+
+    # Write verified marker and atomically publish into releases/<su_ver> as the FINAL step
+    jq -n --arg v "$su_ver" --arg s "$su_sha" --arg ts "$(date -Iseconds)" \
+        '{version:$v, sha256:$s, verified_at:$ts}' > "$stage_rel/.verified_v1"
+    local new_rel="$STORE_DIR/releases/$su_ver"
+    rm -rf "$new_rel"
+    mv "$stage_rel" "$new_rel"
+    STAGE_SELFTEST_OUT="$st_out"
+    return 0
+}
+
+prune_old_release_slots() {
+    local keep_a="$1" keep_b="${2:-}"
+    [ -d "$STORE_DIR/releases" ] || return 0
+    local rd bn
+    for rd in "$STORE_DIR/releases"/*; do
+        [ -d "$rd" ] || continue
+        bn="$(basename "$rd")"
+        if [ "$bn" != "$keep_a" ] && [ "$bn" != "$keep_b" ]; then
+            rm -rf "$rd" 2>/dev/null || true
+        fi
+    done
+}
+
+sync_official_index_lockfree() {
+    # Sync official source without holding state.lock during network I/O
+    local pfile
+    pfile="$(mktemp /run/appstore/offpatch.XXXXXX)"
+    if sync_one_source "official" "$pfile" >/dev/null 2>&1 && [ -s "$pfile" ]; then
+        (
+            acquire_state_lock
+            local stmp="${SOURCES_FILE}.tmp.$$"
+            jq --argjson u "$(cat "$pfile")" '
+                .sources |= map(
+                    if .id == "official" then
+                        . + { last_sync: $u.last_sync, last_status: $u.last_status }
+                        + (if ($u.trust_level // "") != "" then {trust_level:$u.trust_level} else {} end)
+                        + (if ($u.pinned_pubkey_sha256 // "") != "" then {pinned_pubkey_sha256:$u.pinned_pubkey_sha256} else {} end)
+                        + (if ($u.sync_mode // "") != "" then {sync_mode:$u.sync_mode} else {} end)
+                    else . end
+                )
+            ' "$SOURCES_FILE" > "$stmp" && mv -f "$stmp" "$SOURCES_FILE"
+            mirror_repo_icons
+        ) >/dev/null 2>&1 || true
+        rm -f "$pfile" 2>/dev/null || true
+        return 0
+    fi
+    rm -f "$pfile" 2>/dev/null || true
+    return 1
+}
+
 cmd_prepare_self_update() {
     ensure_dirs
+    local upd_lock="$RUN_DIR/self-update.lock"
+    exec 7>"$upd_lock"
+    flock -w 5 7 || die_json 49 "后台正在执行商店自升级预检，请稍候几秒后重试"
+
     local req="${1:-}"
     local off_idx="$CACHE_DIR/repos/official/index.json"
     [ -f "$off_idx" ] || die_json 1 "缺少官方源索引，请先同步官方源"
@@ -5776,62 +6260,11 @@ cmd_prepare_self_update() {
     [ -n "$su_ver" ] && [ -n "$su_url" ] || die_json 1 "官方源当前没有可用的商店自升级包"
     valid_id "$su_ver" || die_json 1 "无效版本号: $su_ver"
 
-    local pkg_tmp="$STORE_DIR/staging/appstore.core-${su_ver}.tpkg.tar.gz"
-    fetch_url_to_file "$su_url" "$pkg_tmp" 33554432 || die_json 1 "下载自升级包失败: $su_url"
-    local got_sha
-    got_sha="$(sha256sum "$pkg_tmp" | awk '{print $1}')"
-    if [ -n "$su_sha" ] && [ "$got_sha" != "$su_sha" ]; then
-        rm -f "$pkg_tmp"
-        die_json 43 "自升级包 SHA-256 校验失败"
+    if ! stage_self_update_release "$su_ver" "$su_url" "$su_sha"; then
+        die_json "${STAGE_ERR_CODE:-1}" "${STAGE_ERR:-自升级预检失败}"
     fi
 
-    local stage_dir="$STORE_DIR/staging/unpack-${su_ver}"
-    rm -rf "$stage_dir"
-    mkdir -p "$stage_dir"
-    tar -xzf "$pkg_tmp" -C "$stage_dir"
-
-    local core_dir="$stage_dir/appstore.core"
-    [ -f "$core_dir/release.manifest.json" ] && [ -f "$core_dir/release.manifest.json.sig" ] || {
-        rm -rf "$stage_dir"
-        die_json 43 "自升级包缺少官方签名清单 (release.manifest.json.sig)"
-    }
-    if ! verify_ecdsa_sig "$KEYS_DIR/official.pub" "$core_dir/release.manifest.json" "$core_dir/release.manifest.json.sig"; then
-        rm -rf "$stage_dir"
-        die_json 43 "REJECTED: 自升级包官方 ECDSA 公钥验签失败"
-    fi
-
-    # Verify every file's sha256 listed in signed release.manifest.json
-    while IFS='|' read -r relpath fsha; do
-        [ -n "$relpath" ] || continue
-        local fp="$core_dir/release/$relpath"
-        if [ ! -f "$fp" ] || [ "$(sha256sum "$fp" | awk '{print $1}')" != "$fsha" ]; then
-            rm -rf "$stage_dir"
-            die_json 43 "自升级包内文件校验失败: $relpath"
-        fi
-    done < <(jq -r '.files_sha256 | to_entries[] | "\(.key)|\(.value)"' "$core_dir/release.manifest.json")
-
-    # Stage release under releases/<new_ver> (keeps old release untouched!)
-    local new_rel="$STORE_DIR/releases/$su_ver"
-    rm -rf "$new_rel"
-    cp -a "$core_dir/release" "$new_rel"
-    chmod -R a+rX "$new_rel"
-    rm -rf "$stage_dir" "$pkg_tmp"
-
-    # Pre-flight self-test of new native C11 daemon BEFORE stopping current daemon
-    relax_xpin_if_writable
-    cp -f "$new_rel/bin/appstore-daemon" "$RUN_DIR/bin/appstore-daemon.next" 2>/dev/null || true
-    chmod 755 "$RUN_DIR/bin/appstore-daemon.next" 2>/dev/null || true
-    local st_out="" st_ok=0
-    if [ -f "$RUN_DIR/bin/appstore-daemon.next" ] && st_out="$("$RUN_DIR/bin/appstore-daemon.next" --self-test 2>&1)"; then
-        st_ok=1
-    fi
-    rm -f "$RUN_DIR/bin/appstore-daemon.next" 2>/dev/null || true
-    if [ "$st_ok" -ne 1 ]; then
-        rm -rf "$new_rel"
-        die_json 1 "新版本预检 (--self-test) 失败，已中止升级：$st_out"
-    fi
-
-    jq -n --arg tv "$su_ver" --arg st "$st_out" \
+    jq -n --arg tv "$su_ver" --arg st "$STAGE_SELFTEST_OUT" \
         '{ok:true, status:"restarting", target_version:$tv, self_test:$st, message:("官方验签与预检通过，正在无感热升级至 v" + $tv + "...")}'
 }
 
@@ -5893,35 +6326,176 @@ activate_release_atomic() {
 
 cmd_commit_self_update() {
     local target_ver="${1:-}"
+    local trigger_mode="${2:-manual}"
     [ -n "$target_ver" ] || exit 1
+    if [ "${PLAIDBOX_SELF_UPD_LOCK_HELD:-0}" != "1" ]; then
+        local upd_lock="$RUN_DIR/self-update.lock"
+        exec 7>"$upd_lock"
+        flock -w 15 7 || exit 1
+    fi
+    rm -f "$RUN_DIR/self_update.pending" 2>/dev/null || true
+
     local old_ver
     old_ver="$(cat "$STORE_DIR/current_version" 2>/dev/null | tr -d ' \r\n' || echo "2.0.0")"
     echo "$old_ver" > "$STORE_DIR/previous_version"
 
-    activate_release_atomic "$target_ver"
+    # Hold state.lock around activate_release_atomic, then release before watchdog HTTP poll
+    (
+        acquire_state_lock
+        activate_release_atomic "$target_ver"
+    ) || true
 
-    # Watchdog Health Check (up to ~6s window, tolerant of slow D-Bus during heavy UI load)
+    # Watchdog Health Check (up to ~6s window): verify BOTH /api/v2/status .version AND live .daemon_version
     local healthy=0
     for _ in $(seq 1 8); do
         sleep 0.6
-        local got_ver
-        got_ver="$(curl -fsS --max-time 4 http://127.0.0.1:49509/api/v2/status 2>/dev/null | jq -r '.version // ""' || true)"
-        if [ "$got_ver" = "$target_ver" ]; then
+        local st_json got_ver got_dver
+        st_json="$(curl -fsS --max-time 4 -H "X-PlaidBox-Internal: 1" "http://127.0.0.1:49509/api/v2/status?internal=1" 2>/dev/null || true)"
+        got_ver="$(echo "$st_json" | jq -r '.version // ""' 2>/dev/null || true)"
+        got_dver="$(echo "$st_json" | jq -r '.daemon_version // ""' 2>/dev/null || true)"
+        if [ "$got_ver" = "$target_ver" ] && [ "$got_dver" = "$target_ver" ]; then
             healthy=1
             break
         fi
     done
 
     if [ "$healthy" -eq 1 ]; then
-        jq -n --arg from "$old_ver" --arg to "$target_ver" --arg ts "$(date -Iseconds)" \
-            '{ok:true, action:"upgrade", from:$from, to:$to, rolled_back:false, at:$ts}' > "$LAST_UPD_FILE"
-        echo "[self-update] SUCCESS: $old_ver -> $target_ver"
+        prune_old_release_slots "$target_ver" "$old_ver"
+        jq -n --arg from "$old_ver" --arg to "$target_ver" --arg trig "$trigger_mode" --arg ts "$(date -Iseconds)" \
+            '{ok:true, action:"upgrade", trigger:$trig, from:$from, to:$to, rolled_back:false, at:$ts}' > "$LAST_UPD_FILE"
+        echo "[self-update] SUCCESS ($trigger_mode): $old_ver -> $target_ver"
     else
-        echo "[self-update] WATCHDOG FAILED for $target_ver; AUTO-ROLLBACK -> $old_ver" >&2
-        activate_release_atomic "$old_ver"
-        jq -n --arg from "$old_ver" --arg to "$target_ver" --arg ts "$(date -Iseconds)" \
-            '{ok:false, action:"upgrade", from:$from, to:$to, rolled_back:true, reason:"5秒看门狗健康检查失败，已自动回滚至旧版", at:$ts}' > "$LAST_UPD_FILE"
+        echo "[self-update] WATCHDOG FAILED ($trigger_mode) for $target_ver; AUTO-ROLLBACK -> $old_ver" >&2
+        (
+            acquire_state_lock
+            activate_release_atomic "$old_ver"
+        )
+        jq -n --arg from "$old_ver" --arg to "$target_ver" --arg trig "$trigger_mode" --arg ts "$(date -Iseconds)" \
+            '{ok:false, action:"upgrade", trigger:$trig, from:$from, to:$to, rolled_back:true, reason:"5秒看门狗健康检查失败，已自动回滚至旧版", at:$ts}' > "$LAST_UPD_FILE"
     fi
+}
+
+has_active_download_jobs() {
+    [ -d "$JOBS_DIR" ] || return 1
+    local jf
+    for jf in "$JOBS_DIR"/*.json; do
+        [ -f "$jf" ] || continue
+        if jq -e '.done != true' "$jf" >/dev/null 2>&1; then
+            return 0
+        fi
+    done
+    if [ -e "$RUN_DIR/job-worker.lock" ]; then
+        if ! ( exec 7>"$RUN_DIR/job-worker.lock"; flock -n 7 ) 2>/dev/null; then
+            return 0
+        fi
+    fi
+    return 1
+}
+
+is_daemon_hub_idle() {
+    local idle_json
+    idle_json="$(curl -fsS --max-time 2 -H "X-PlaidBox-Internal: 1" "http://127.0.0.1:49509/api/v2/internal/idle-check?internal=1" 2>/dev/null || true)"
+    [ -n "$idle_json" ] || return 1
+    echo "$idle_json" | jq -e '.ok == true and .hub_idle == true and .pair_active == false' >/dev/null 2>&1
+}
+
+cmd_bg_auto_self_update() {
+    escape_restricted_cgroup
+    ensure_dirs fast
+    local mode="${1:-full}"
+
+    # Non-blocking single-instance lock (NEVER holds state.lock during network fetch or staging!)
+    local upd_lock="$RUN_DIR/self-update.lock"
+    exec 7>"$upd_lock"
+    flock -n 7 || return 0
+
+    # Respect user preference (default ON unless explicitly set false)
+    local auto_en
+    auto_en="$(jq -r 'if .auto_self_update == false then "false" else "true" end' "$UI_PREFS_FILE" 2>/dev/null || echo "true")"
+    [ "$auto_en" = "true" ] || return 0
+
+    # Require >= 100 MB free space on persistent storage
+    local free_mb
+    free_mb="$(df -Pm "$STORE_DIR" 2>/dev/null | awk 'NR==2 {print $4}' || echo 0)"
+    [ "${free_mb:-0}" -ge 100 ] || return 0
+
+    # Must not be in foreground before starting
+    is_daemon_hub_idle || return 0
+
+    # Cooldown-throttled official index fetch (at most once every 4 hours for remote fetch)
+    local stamp_file="$STATE_DIR/bg_self_update_check.stamp"
+    local now_ep last_ep=0
+    now_ep="$(date +%s)"
+    if [ -f "$stamp_file" ]; then
+        last_ep="$(cat "$stamp_file" 2>/dev/null | tr -dc '0-9' || echo 0)"
+        [ -n "$last_ep" ] || last_ep=0
+    fi
+    if [ "$mode" != "--cached-only" ] && [ $((now_ep - last_ep)) -ge 14400 ]; then
+        if sync_official_index_lockfree; then
+            printf '%s\n' "$now_ep" > "${stamp_file}.tmp.$$" && mv -f "${stamp_file}.tmp.$$" "$stamp_file"
+        fi
+    fi
+
+    local off_idx="$CACHE_DIR/repos/official/index.json"
+    [ -s "$off_idx" ] || return 0
+
+    local su_ver su_url su_sha su_auto
+    su_ver="$(jq -r '.self_update.version // ""' "$off_idx" 2>/dev/null || true)"
+    su_url="$(jq -r '.self_update.package_url // ""' "$off_idx" 2>/dev/null || true)"
+    su_sha="$(jq -r '.self_update.sha256 // ""' "$off_idx" 2>/dev/null || true)"
+    su_auto="$(jq -r 'if .self_update.auto_update == false then "false" else "true" end' "$off_idx" 2>/dev/null || echo "true")"
+    [ -n "$su_ver" ] && [ -n "$su_url" ] || return 0
+    valid_id "$su_ver" || return 0
+    [ "$su_auto" = "true" ] || return 0
+    semver_gt "$su_ver" "$CUR_VER" || return 0
+
+    # Anti-loop circuit breaker: never auto-retry a version that previously failed watchdog and rolled back
+    if [ -s "$LAST_UPD_FILE" ] && jq -e --arg v "$su_ver" '.rolled_back == true and .to == $v' "$LAST_UPD_FILE" >/dev/null 2>&1; then
+        echo "[bg-self-update] target v${su_ver} previously rolled back; skipping automatic retry." >&2
+        return 0
+    fi
+
+    # Phase 1: Silent download, ECDSA verify & --self-test stage (zero impact on running daemon/UI)
+    # Only skip staging when a complete verified marker (.verified_v1) matching su_ver + su_sha exists!
+    local already_verified=0
+    if [ -f "$STORE_DIR/releases/$su_ver/.verified_v1" ] && \
+       jq -e --arg v "$su_ver" --arg s "$su_sha" '.version == $v and ((.sha256 | ascii_downcase) == ($s | ascii_downcase))' "$STORE_DIR/releases/$su_ver/.verified_v1" >/dev/null 2>&1; then
+        already_verified=1
+    fi
+    if [ "$already_verified" -ne 1 ]; then
+        echo "[bg-self-update] Staging official v${su_ver} in background..." >&2
+        if ! stage_self_update_release "$su_ver" "$su_url" "$su_sha"; then
+            echo "[bg-self-update] Stage failed for v${su_ver}: ${STAGE_ERR:-unknown}" >&2
+            return 0
+        fi
+    fi
+
+    # Phase 2: Re-verify ALL safety gates right before the ~1s atomic hot-swap
+    auto_en="$(jq -r 'if .auto_self_update == false then "false" else "true" end' "$UI_PREFS_FILE" 2>/dev/null || echo "true")"
+    [ "$auto_en" = "true" ] || { rm -f "$RUN_DIR/self_update.pending" 2>/dev/null || true; return 0; }
+    if ! cmd_check_park --strict >/dev/null 2>&1; then
+        : > "$RUN_DIR/self_update.pending" 2>/dev/null || true
+        echo "[bg-self-update] Staged v${su_ver} ready; deferring commit until vehicle is strictly in Park (P)." >&2
+        return 0
+    fi
+    if has_active_download_jobs; then
+        : > "$RUN_DIR/self_update.pending" 2>/dev/null || true
+        echo "[bg-self-update] Staged v${su_ver} ready; deferring commit while app download job is active." >&2
+        return 0
+    fi
+    if ! is_daemon_hub_idle; then
+        : > "$RUN_DIR/self_update.pending" 2>/dev/null || true
+        echo "[bg-self-update] Staged v${su_ver} ready; PlaidBox became active during download, deferring commit." >&2
+        return 0
+    fi
+    if ! ( exec 9>"$STATE_LOCK"; flock -n 9 ) 2>/dev/null; then
+        : > "$RUN_DIR/self_update.pending" 2>/dev/null || true
+        echo "[bg-self-update] Staged v${su_ver} ready; state.lock busy, deferring commit." >&2
+        return 0
+    fi
+
+    echo "[bg-self-update] All safety gates passed; committing silent hot-upgrade ${CUR_VER} -> ${su_ver}" >&2
+    PLAIDBOX_SELF_UPD_LOCK_HELD=1 cmd_commit_self_update "$su_ver" "auto"
 }
 
 cmd_prepare_self_rollback() {
@@ -5933,12 +6507,19 @@ cmd_prepare_self_rollback() {
 }
 
 cmd_rollback_self_update() {
+    local upd_lock="$RUN_DIR/self-update.lock"
+    exec 7>"$upd_lock"
+    flock -w 15 7 || exit 1
+    rm -f "$RUN_DIR/self_update.pending" 2>/dev/null || true
     local prev old_ver
     old_ver="$(cat "$STORE_DIR/current_version" 2>/dev/null | tr -d ' \r\n' || echo "2.0.0")"
     prev="$(cat "$STORE_DIR/previous_version" 2>/dev/null | tr -d ' \r\n' || true)"
     [ -n "$prev" ] && [ -d "$STORE_DIR/releases/$prev" ] || exit 1
     echo "$old_ver" > "$STORE_DIR/previous_version"
-    activate_release_atomic "$prev"
+    (
+        acquire_state_lock
+        activate_release_atomic "$prev"
+    )
     jq -n --arg from "$old_ver" --arg to "$prev" --arg ts "$(date -Iseconds)" \
         '{ok:true, action:"rollback", from:$from, to:$to, rolled_back:false, at:$ts}' > "$LAST_UPD_FILE"
 }
@@ -6116,7 +6697,10 @@ cmd_status_json() {
             autostart: $autostart,
             vehicle_profile: $vprof,
             ui_theme: $utheme,
-            error_report_enabled: ($utheme.error_report_enabled == true)
+            language: ($utheme.language // "auto"),
+            resolved_language: ($utheme.resolved_language // "zh-CN"),
+            error_report_enabled: ($utheme.error_report_enabled == true),
+            auto_self_update: ($utheme.auto_self_update != false)
         }'
 }
 
@@ -6346,8 +6930,9 @@ cmd_uninstall_all() {
 
 case "${1:-help}" in
     enable)                shift; cmd_enable "$@" ;;
-    boot-enable)           cmd_boot_enable ;;
+    boot-enable)           shift; cmd_boot_enable "$@" ;;
     confirm-boot-healthy)  cmd_confirm_boot_healthy ;;
+    bg-auto-self-update)   cmd_bg_auto_self_update "${2:-full}" ;;
     ensure-daemon)         ensure_dirs; start_daemon ;;
     ensure-statusbar)      ensure_dirs fast; acquire_state_lock; [ -d "$RUN_DIR/merged-webapps/appstore.hub" ] && start_statusbar ;;
     adopt-runtime)         cmd_adopt_runtime ;;
@@ -6398,7 +6983,7 @@ case "${1:-help}" in
     pair-stage-pkg)        cmd_pair_stage_pkg "${2:-}" "${3:-upload.tpkg.tar.gz}" "${4:-unknown}" "${5:-}" ;;
     pair-confirm)          cmd_pair_confirm "${2:-}" ;;
     prepare-self-update)   cmd_prepare_self_update "${2:-}" ;;
-    commit-self-update)    cmd_commit_self_update "${2:-}" ;;
+    commit-self-update)    cmd_commit_self_update "${2:-}" "${3:-manual}" ;;
     prepare-self-rollback) cmd_prepare_self_rollback ;;
     rollback-self-update)  cmd_rollback_self_update ;;
     popup)                 cmd_popup "${2:-}" "${3:-}" ;;

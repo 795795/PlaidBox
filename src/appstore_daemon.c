@@ -44,7 +44,7 @@
 #include <unistd.h>
 
 #ifndef APPSTORE_VERSION
-#define APPSTORE_VERSION "2.9.9"
+#define APPSTORE_VERSION "2.10.0"
 #endif
 
 #define LIFECYCLE_TRANSITION_FILE "/run/appstore/lifecycle.transition"
@@ -85,6 +85,101 @@ static int g_pair_no_lan = 0;
 static char g_pair_bound_ip[64] = {0};
 static char g_pair_last_get_ip[64] = {0};
 static volatile sig_atomic_t g_adopt_sync_seen = 0;
+
+/* Foreground UI activity & background silent self-update state */
+static pthread_mutex_t g_fg_mu = PTHREAD_MUTEX_INITIALIZER;
+static uint64_t g_hub_fg_last_ms = 0;
+static uint64_t g_hub_bg_since_ms = 0;
+static int g_hub_explicit_bg = 0;
+
+static int is_hub_webapp_running(void) {
+    DIR *d = opendir("/proc");
+    if (!d) return 0;
+    struct dirent *de;
+    int found = 0;
+    while ((de = readdir(d)) != NULL) {
+        if (!isdigit((unsigned char)de->d_name[0])) continue;
+        char cpath[300];
+        snprintf(cpath, sizeof(cpath), "/proc/%.32s/cmdline", de->d_name);
+        int fd = open(cpath, O_RDONLY | O_CLOEXEC);
+        if (fd < 0) continue;
+        char buf[1024];
+        ssize_t n = read(fd, buf, sizeof(buf) - 1);
+        close(fd);
+        if (n <= 0) continue;
+        for (ssize_t i = 0; i < n; i++) {
+            if (buf[i] == '\0') buf[i] = ' ';
+        }
+        buf[n] = '\0';
+        if (strstr(buf, "WebApp.appstore.hub") != NULL ||
+            (strstr(buf, "chromium") != NULL && strstr(buf, "appstore.hub") != NULL)) {
+            found = 1;
+            break;
+        }
+    }
+    closedir(d);
+    return found;
+}
+
+static void record_hub_foreground(uint64_t now_ms_val) {
+    pthread_mutex_lock(&g_fg_mu);
+    g_hub_fg_last_ms = now_ms_val;
+    g_hub_explicit_bg = 0;
+    g_hub_bg_since_ms = 0;
+    pthread_mutex_unlock(&g_fg_mu);
+}
+
+static void record_hub_background(uint64_t now_ms_val) {
+    pthread_mutex_lock(&g_fg_mu);
+    g_hub_explicit_bg = 1;
+    g_hub_bg_since_ms = now_ms_val;
+    pthread_mutex_unlock(&g_fg_mu);
+}
+
+static int compute_hub_idle_locked_snapshot(uint64_t now_ms_val, uint64_t *fg_age_out, int *explicit_bg_out, int *proc_running_out) {
+    pthread_mutex_lock(&g_fg_mu);
+    uint64_t last_fg = g_hub_fg_last_ms;
+    uint64_t bg_since = g_hub_bg_since_ms;
+    int exp_bg = g_hub_explicit_bg;
+    pthread_mutex_unlock(&g_fg_mu);
+
+    uint64_t fg_age = (last_fg > 0 && now_ms_val >= last_fg) ? (now_ms_val - last_fg) : 0;
+    int proc_up = is_hub_webapp_running();
+    if (fg_age_out) *fg_age_out = fg_age;
+    if (explicit_bg_out) *explicit_bg_out = exp_bg;
+    if (proc_running_out) *proc_running_out = proc_up;
+
+    if (last_fg == 0) {
+        return proc_up ? 0 : 1;
+    }
+    if (exp_bg) {
+        if (!proc_up) return 1;
+        return (bg_since > 0 && now_ms_val >= bg_since && (now_ms_val - bg_since) >= 5000ULL) ? 1 : 0;
+    }
+    if (!proc_up && fg_age >= 10000ULL) return 1;
+    return (fg_age >= 45000ULL) ? 1 : 0;
+}
+
+static uint64_t compute_host_jitter_seed(void) {
+    uint64_t h = 1469598103934665603ULL ^ (uint64_t)getpid();
+    const char *paths[] = { "/etc/machine-id", "/var/etc/vin", "/proc/sys/kernel/random/boot_id", NULL };
+    for (int i = 0; paths[i]; i++) {
+        int fd = open(paths[i], O_RDONLY | O_CLOEXEC);
+        if (fd >= 0) {
+            unsigned char buf[128];
+            ssize_t n = read(fd, buf, sizeof(buf));
+            close(fd);
+            if (n > 0) {
+                for (ssize_t k = 0; k < n; k++) {
+                    h ^= (uint64_t)buf[k];
+                    h *= 1099511628211ULL;
+                }
+                break;
+            }
+        }
+    }
+    return h;
+}
 
 static volatile sig_atomic_t g_sup_running = 1;
 static volatile pid_t g_sup_child_pid = -1;
@@ -1532,6 +1627,35 @@ static void handle_api_client(int cfd) {
     char *qmark = strchr(route, '?');
     if (qmark) *qmark = '\0';
 
+    /* Track appstore.hub foreground vs background activity (skipping internal/bridge/statusbar calls) */
+    char internal_q[16] = {0}, fg_q[16] = {0};
+    int is_internal_req = (extract_query_param(path, "internal", internal_q, sizeof(internal_q)) && strcmp(internal_q, "1") == 0) ||
+                          (hdr_end && strcasestr(req, "X-PlaidBox-Internal: 1") != NULL &&
+                           strcasestr(req, "X-PlaidBox-Internal: 1") < hdr_end);
+    if (!is_internal_req) {
+        if (strcmp(method, "GET") == 0 && (strcmp(route, "/api/v2/status") == 0 || strcmp(route, "/api/status") == 0)) {
+            if (extract_query_param(path, "fg", fg_q, sizeof(fg_q)) && strcmp(fg_q, "0") == 0) {
+                record_hub_background(monotonic_ms());
+            } else {
+                record_hub_foreground(monotonic_ms());
+            }
+        } else if (strcmp(route, "/api/v2/bootstrap") == 0 ||
+                   strcmp(route, "/api/v2/catalog") == 0 ||
+                   strcmp(route, "/api/catalog") == 0 ||
+                   strncmp(route, "/api/v2/sources", 15) == 0 ||
+                   strncmp(route, "/api/v2/jobs", 12) == 0 ||
+                   strncmp(route, "/api/v2/apps/", 13) == 0 ||
+                   strncmp(route, "/api/v2/pair/", 13) == 0 ||
+                   strcmp(route, "/api/v2/prefs/set") == 0 ||
+                   strncmp(route, "/api/v2/storage", 15) == 0 ||
+                   strncmp(route, "/api/v2/autostart", 17) == 0 ||
+                   strncmp(route, "/api/v2/self-", 13) == 0 ||
+                   strcmp(route, "/api/install") == 0 ||
+                   strcmp(route, "/api/remove") == 0) {
+            record_hub_foreground(monotonic_ms());
+        }
+    }
+
     char *out = calloc(1, MAX_OUT_BYTES);
     if (!out) {
         send_http(cfd, 500, "Internal Server Error", "application/json", "{\"ok\":false,\"message\":\"oom\"}");
@@ -1540,7 +1664,7 @@ static void handle_api_client(int cfd) {
         return;
     }
 
-    /* Direct ultra-fast zero-fork health ping + pairing routes managed in-memory */
+    /* Direct ultra-fast zero-fork health ping + internal idle check + pairing routes managed in-memory */
     if (strcmp(method, "GET") == 0 && strcmp(route, "/api/v2/ping") == 0) {
         int wk = 0;
         pthread_mutex_lock(&g_worker_mu);
@@ -1550,6 +1674,30 @@ static void handle_api_client(int cfd) {
         snprintf(resp, sizeof(resp),
                  "{\"ok\":true,\"version\":\"%s\",\"pid\":%d,\"workers\":%d}",
                  APPSTORE_VERSION, (int)getpid(), wk);
+        send_http(cfd, 200, "OK", "application/json", resp);
+    } else if (strcmp(method, "GET") == 0 && strcmp(route, "/api/v2/internal/idle-check") == 0) {
+        int wk = 0;
+        pthread_mutex_lock(&g_worker_mu);
+        wk = g_active_workers;
+        pthread_mutex_unlock(&g_worker_mu);
+        int other_wk = wk > 0 ? (wk - 1) : 0;
+        pthread_mutex_lock(&g_pair_mu);
+        int pair_active = (g_pair_fd >= 0 && !g_pair_want_close && time(NULL) < g_pair_expiry) ? 1 : 0;
+        pthread_mutex_unlock(&g_pair_mu);
+        uint64_t fg_age = 0;
+        int exp_bg = 0, proc_up = 0;
+        int fg_idle = compute_hub_idle_locked_snapshot(monotonic_ms(), &fg_age, &exp_bg, &proc_up);
+        int hub_idle = (fg_idle && other_wk == 0 && !pair_active) ? 1 : 0;
+        char resp[384];
+        snprintf(resp, sizeof(resp),
+                 "{\"ok\":true,\"hub_idle\":%s,\"fg_idle\":%s,\"fg_age_ms\":%llu,\"explicit_bg\":%s,\"hub_proc_running\":%s,\"active_workers\":%d,\"pair_active\":%s}",
+                 hub_idle ? "true" : "false",
+                 fg_idle ? "true" : "false",
+                 (unsigned long long)fg_age,
+                 exp_bg ? "true" : "false",
+                 proc_up ? "true" : "false",
+                 other_wk,
+                 pair_active ? "true" : "false");
         send_http(cfd, 200, "OK", "application/json", resp);
     } else if (strcmp(method, "POST") == 0 && strcmp(route, "/api/v2/internal/adopt-runtime") == 0) {
         char sync_q[16] = {0};
@@ -1634,9 +1782,13 @@ static void handle_api_client(int cfd) {
         int rc = run_ctl(argv, out, MAX_OUT_BYTES);
         send_ctl_json_resp(cfd, rc, out);
     } else if (strcmp(method, "GET") == 0 && (strcmp(route, "/api/v2/status") == 0 || strcmp(route, "/api/status") == 0)) {
-        char *argv[] = { "bash", CTL_SCRIPT, "status-json", NULL };
-        int rc = run_ctl(argv, out, MAX_OUT_BYTES);
-        send_ctl_json_resp(cfd, rc, out);
+        if (!is_internal_req && strcmp(fg_q, "0") == 0) {
+            send_http(cfd, 200, "OK", "application/json", "{\"ok\":true,\"fg\":false}");
+        } else {
+            char *argv[] = { "bash", CTL_SCRIPT, "status-json", NULL };
+            int rc = run_ctl(argv, out, MAX_OUT_BYTES);
+            send_ctl_json_resp(cfd, rc, out);
+        }
     } else if (strcmp(method, "GET") == 0 && (strcmp(route, "/api/v2/catalog") == 0 || strcmp(route, "/api/catalog") == 0)) {
         char *argv[] = { "bash", CTL_SCRIPT, "catalog-json", NULL };
         int rc = run_ctl(argv, out, MAX_OUT_BYTES);
@@ -1693,7 +1845,7 @@ static void handle_api_client(int cfd) {
                 strcmp(route, "/api/remove") == 0)) {
         const char *subcmd = NULL;
         int tmo_ms = CTL_TIMEOUT_DEFAULT_MS;
-        if (strcmp(route, "/api/v2/sources/add") == 0) subcmd = "source-add";
+        if (strcmp(route, "/api/v2/sources/add") == 0) { subcmd = "source-add"; tmo_ms = CTL_TIMEOUT_LONG_MS; }
         else if (strcmp(route, "/api/v2/sources/toggle") == 0) subcmd = "source-toggle";
         else if (strcmp(route, "/api/v2/sources/remove") == 0) subcmd = "source-remove";
         else if (strcmp(route, "/api/v2/sources/sync") == 0) { subcmd = "sync-sources"; tmo_ms = CTL_TIMEOUT_LONG_MS; }
@@ -1942,6 +2094,20 @@ int main(int argc, char **argv) {
     int64_t prev_s3_delta_ms = get_s3_suspend_delta_ms();
     uint64_t s3_wave1_ms = 0, s3_wave2_ms = 0, s3_wave3_ms = 0;
 
+    /* Background silent self-update scheduler with deterministic per-vehicle jitter */
+    uint64_t jitter_seed = compute_host_jitter_seed();
+    uint64_t bg_wake_jitter_ms = jitter_seed % 90000ULL;
+    uint64_t bg_period_jitter_ms = (jitter_seed >> 16) % 1800000ULL;
+    uint64_t next_bg_upd_ms = boot_ms + 90000ULL + bg_wake_jitter_ms;
+    uint64_t opp_bg_upd_ms = 0;
+    time_t last_off_idx_mtime = 0;
+    {
+        struct stat st_idx;
+        if (stat("/opt/games/usr/appstore/cache/repos/official/index.json", &st_idx) == 0) {
+            last_off_idx_mtime = st_idx.st_mtime;
+        }
+    }
+
     while (g_running) {
         uint64_t now_ms_val = monotonic_ms();
         time_t wall_now = time(NULL);
@@ -1962,6 +2128,9 @@ int main(int argc, char **argv) {
             s3_wave1_ms = now_ms_val + 1000ULL;
             s3_wave2_ms = now_ms_val + 6000ULL;
             s3_wave3_ms = now_ms_val + 16000ULL;
+            if (next_bg_upd_ms > now_ms_val + 90000ULL + bg_wake_jitter_ms) {
+                next_bg_upd_ms = now_ms_val + 90000ULL + bg_wake_jitter_ms;
+            }
         } else if (s3_jump_ms < -1000 || s3_jump_ms > 1000) {
             prev_s3_delta_ms = cur_s3_delta_ms;
         }
@@ -2013,6 +2182,39 @@ int main(int argc, char **argv) {
             last_svc_wd_ms = now_ms_val;
             if (access("/run/appstore/merged-webapps/appstore.hub", F_OK) == 0) {
                 spawn_detached_ctl("ensure-services-fast", NULL, 0);
+                struct stat st_idx;
+                if (stat("/opt/games/usr/appstore/cache/repos/official/index.json", &st_idx) == 0) {
+                    if (st_idx.st_mtime != last_off_idx_mtime) {
+                        last_off_idx_mtime = st_idx.st_mtime;
+                        opp_bg_upd_ms = now_ms_val + 50000ULL;
+                    }
+                }
+                if (opp_bg_upd_ms == 0 && access("/run/appstore/self_update.pending", F_OK) == 0) {
+                    opp_bg_upd_ms = now_ms_val + 120000ULL;
+                }
+            }
+        }
+
+        /* Background silent self-update trigger (only when PlaidBox UI is not in foreground and idle) */
+        if ((next_bg_upd_ms > 0 && now_ms_val >= next_bg_upd_ms) ||
+            (opp_bg_upd_ms > 0 && now_ms_val >= opp_bg_upd_ms)) {
+            int is_full_check = (next_bg_upd_ms > 0 && now_ms_val >= next_bg_upd_ms) ? 1 : 0;
+            int wk = 0;
+            pthread_mutex_lock(&g_worker_mu);
+            wk = g_active_workers;
+            pthread_mutex_unlock(&g_worker_mu);
+            int planned = is_planned_lifecycle_transition_ms(now_ms_val, boot_ms, s3_grace_until_ms);
+            int fg_idle = compute_hub_idle_locked_snapshot(now_ms_val, NULL, NULL, NULL);
+            if (access("/run/appstore/merged-webapps/appstore.hub", F_OK) == 0 &&
+                !planned && wk == 0 && cur_pair_fd < 0 && fg_idle) {
+                spawn_detached_ctl("bg-auto-self-update", is_full_check ? NULL : "--cached-only", 0);
+                opp_bg_upd_ms = 0;
+                if (is_full_check) {
+                    next_bg_upd_ms = now_ms_val + (6ULL * 3600ULL * 1000ULL) + bg_period_jitter_ms;
+                }
+            } else {
+                if (is_full_check) next_bg_upd_ms = now_ms_val + 60000ULL;
+                if (opp_bg_upd_ms > 0 && now_ms_val >= opp_bg_upd_ms) opp_bg_upd_ms = now_ms_val + 60000ULL;
             }
         }
 

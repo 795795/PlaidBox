@@ -38,7 +38,7 @@
 #include <unistd.h>
 
 #ifndef APPSTORE_VERSION
-#define APPSTORE_VERSION "2.9.9"
+#define APPSTORE_VERSION "2.10.0"
 #endif
 
 #define LIFECYCLE_TRANSITION_FILE "/run/appstore/lifecycle.transition"
@@ -187,10 +187,16 @@ typedef struct {
 
 typedef struct {
     char theme_mode[16]; /* "auto" | "day" | "night" */
+    char language[16];   /* "auto" | "zh-CN" | "en" | BCP-47 */
+    char resolved_language[16];
+    int is_en;
     int privacy_hide_all;
     char hidden_ids[16][64];
     int hidden_cnt;
 } UiPrefs;
+
+static int g_lang_en = 0;
+#define SBT(zh, en) (g_lang_en ? (en) : (zh))
 
 typedef struct {
     char app_id[64];
@@ -723,44 +729,75 @@ static int load_switches(SwitchItem *sws, int max_n) {
     return cnt;
 }
 
+static int starts_with_ci(const char *s, const char *prefix) {
+    if (!s || !prefix) return 0;
+    while (*prefix) {
+        if (!*s) return 0;
+        if (tolower((unsigned char)*s) != tolower((unsigned char)*prefix)) return 0;
+        s++;
+        prefix++;
+    }
+    return 1;
+}
+
 static void load_ui_prefs(UiPrefs *out) {
     memset(out, 0, sizeof(*out));
     snprintf(out->theme_mode, sizeof(out->theme_mode), "auto");
+    snprintf(out->language, sizeof(out->language), "auto");
     int fd = open(UI_PREFS_FILE, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return;
-    char buf[4096];
-    ssize_t n = read(fd, buf, sizeof(buf) - 1);
-    close(fd);
-    if (n <= 0) return;
-    buf[n] = '\0';
-
-    char tm[16] = {0};
-    if (extract_json_str(buf, "theme_mode", tm, sizeof(tm))) {
-        if (strcmp(tm, "day") == 0 || strcmp(tm, "night") == 0 || strcmp(tm, "auto") == 0) {
-            snprintf(out->theme_mode, sizeof(out->theme_mode), "%s", tm);
-        }
-    }
-    out->privacy_hide_all = extract_json_bool(buf, "privacy_hide_all_capsules", 0);
-
-    const char *p = strstr(buf, "\"hidden_capsules\"");
-    if (p) {
-        p = strchr(p, '[');
-        if (p) {
-            p++;
-            while (*p && *p != ']' && out->hidden_cnt < 16) {
-                while (*p && *p != '"' && *p != ']') p++;
-                if (*p != '"') break;
-                p++;
-                size_t k = 0;
-                while (*p && *p != '"' && k + 1 < sizeof(out->hidden_ids[0])) {
-                    if (*p == '\\' && p[1]) p++;
-                    out->hidden_ids[out->hidden_cnt][k++] = *p++;
+    if (fd >= 0) {
+        char buf[4096];
+        ssize_t n = read(fd, buf, sizeof(buf) - 1);
+        close(fd);
+        if (n > 0) {
+            buf[n] = '\0';
+            char tm[16] = {0};
+            if (extract_json_str(buf, "theme_mode", tm, sizeof(tm))) {
+                if (strcmp(tm, "day") == 0 || strcmp(tm, "night") == 0 || strcmp(tm, "auto") == 0) {
+                    snprintf(out->theme_mode, sizeof(out->theme_mode), "%s", tm);
                 }
-                out->hidden_ids[out->hidden_cnt][k] = '\0';
-                if (*p == '"') p++;
-                if (k > 0) out->hidden_cnt++;
+            }
+            char lg[16] = {0};
+            if (extract_json_str(buf, "language", lg, sizeof(lg))) {
+                snprintf(out->language, sizeof(out->language), "%s", lg);
+            }
+            char rlg[16] = {0};
+            if (extract_json_str(buf, "resolved_language", rlg, sizeof(rlg))) {
+                snprintf(out->resolved_language, sizeof(out->resolved_language), "%s", rlg);
+            }
+            out->privacy_hide_all = extract_json_bool(buf, "privacy_hide_all_capsules", 0);
+
+            const char *p = strstr(buf, "\"hidden_capsules\"");
+            if (p) {
+                p = strchr(p, '[');
+                if (p) {
+                    p++;
+                    while (*p && *p != ']' && out->hidden_cnt < 16) {
+                        while (*p && *p != '"' && *p != ']') p++;
+                        if (*p != '"') break;
+                        p++;
+                        size_t k = 0;
+                        while (*p && *p != '"' && k + 1 < sizeof(out->hidden_ids[0])) {
+                            if (*p == '\\' && p[1]) p++;
+                            out->hidden_ids[out->hidden_cnt][k++] = *p++;
+                        }
+                        out->hidden_ids[out->hidden_cnt][k] = '\0';
+                        if (*p == '"') p++;
+                        if (k > 0) out->hidden_cnt++;
+                    }
+                }
             }
         }
+    }
+
+    if (out->language[0] && strcmp(out->language, "auto") != 0) {
+        out->is_en = starts_with_ci(out->language, "zh") ? 0 : 1;
+    } else if (out->resolved_language[0]) {
+        out->is_en = starts_with_ci(out->resolved_language, "zh") ? 0 : 1;
+    } else {
+        const char *env_l = getenv("LC_ALL");
+        if (!env_l || !*env_l) env_l = getenv("LANG");
+        out->is_en = (env_l && starts_with_ci(env_l, "en")) ? 1 : 0;
     }
 }
 
@@ -962,7 +999,7 @@ static int compute_cc_width(int switch_cnt, int active_sw, int show_cc_fallback,
     char txt[32];
     const char *m = (mode && strcmp(mode, "compact") == 0) ? "compact" : "full";
     if (strcmp(m, "compact") == 0) snprintf(txt, sizeof(txt), "%d/%d", active_sw, switch_cnt);
-    else snprintf(txt, sizeof(txt), "开关 %d/%d", active_sw, switch_cnt);
+    else snprintf(txt, sizeof(txt), SBT("开关 %d/%d", "SW %d/%d"), active_sw, switch_cnt);
     int tw = measure_utf8_px(txt, 14.5, 1, 0);
     int raw_w = 32 + tw + 12;
     return stabilize_item_width("__cc__", m, raw_w, 64, 160);
@@ -1245,7 +1282,7 @@ static void render_pill(Display *dpy, Window win, GC gc, Visual *vis, int depth,
                 draw_sliders_icon(fb, pw, PILL_H, xcur + 11, PILL_H / 2, tc, acc);
                 char txt[32];
                 if (strcmp(pl->eff_mode, "compact") == 0) snprintf(txt, sizeof(txt), "%d/%d", active_sw, switch_cnt);
-                else snprintf(txt, sizeof(txt), "开关 %d/%d", active_sw, switch_cnt);
+                else snprintf(txt, sizeof(txt), SBT("开关 %d/%d", "SW %d/%d"), active_sw, switch_cnt);
                 draw_utf8_text(fb, pw, PILL_H, xcur + 30, PILL_H / 2, txt, 14.2, 1, 0, tc, cw - 38, 0);
             }
 
@@ -1387,6 +1424,15 @@ static const char *KEYPAD_LABELS[4][5] = {
     { "9", "0", "a", "b", "c" },
     { "d", "e", "f", "默认", "复原" }
 };
+static const char *KEYPAD_LABELS_EN[4][5] = {
+    { "1", "2", "3", "4", "Bksp" },
+    { "5", "6", "7", "8", "Clear" },
+    { "9", "0", "a", "b", "c" },
+    { "d", "e", "f", "Def", "Reset" }
+};
+static const char *keypad_label(int r, int c) {
+    return g_lang_en ? KEYPAD_LABELS_EN[r][c] : KEYPAD_LABELS[r][c];
+}
 
 static void render_popover(Display *dpy, Window win, GC gc, Visual *vis, int depth,
                            const StatusItem *it, const StatusItem *all_items, int all_item_cnt,
@@ -1417,19 +1463,19 @@ static void render_popover(Display *dpy, Window win, GC gc, Visual *vis, int dep
 
         draw_sliders_icon(fb, pw, ph, 20, 29, txt_pri,
                           act_cnt > 0 ? make_rgb(16, 185, 129) : make_rgb(148, 163, 184));
-        draw_utf8_text(fb, pw, ph, 42, 29, "PlaidBox 快捷开关中心", 16.0, 1, 0, txt_pri, 210, 0);
+        draw_utf8_text(fb, pw, ph, 42, 29, SBT("PlaidBox 快捷开关中心", "PlaidBox Quick Switches"), 16.0, 1, 0, txt_pri, 210, 0);
 
         char cnt_str[64];
-        snprintf(cnt_str, sizeof(cnt_str), "%d/%d 已开启", act_cnt, switch_cnt);
+        snprintf(cnt_str, sizeof(cnt_str), SBT("%d/%d 已开启", "%d/%d ON"), act_cnt, switch_cnt);
         draw_utf8_text(fb, pw, ph, 322, 29, cnt_str, 12.5, 0, 0, txt_mut, 86, 2);
 
         /* Close button top-right */
         draw_round_rect(fb, pw, ph, 332, 14, 64, 30, 9.0f, key_sp, 1.0f, card_bd, 0.40f, 1.0f);
-        draw_utf8_text(fb, pw, ph, 332 + 32, 29, "关闭", 13.0, 1, 0, txt_pri, 56, 1);
+        draw_utf8_text(fb, pw, ph, 332 + 32, 29, SBT("关闭", "Close"), 13.0, 1, 0, txt_pri, 56, 1);
 
         int sw_rows = switch_cnt > 0 ? switch_cnt : 1;
         if (switch_cnt <= 0) {
-            draw_utf8_text(fb, pw, ph, pw / 2, 88, "暂未安装快捷开关插件", 14.0, 0, 0, txt_mut, 340, 1);
+            draw_utf8_text(fb, pw, ph, pw / 2, 88, SBT("暂未安装快捷开关插件", "No quick-switch plugins installed"), 14.0, 0, 0, txt_mut, 340, 1);
         } else {
             for (int k = 0; k < switch_cnt; k++) {
                 int y0 = 56 + k * 64;
@@ -1440,7 +1486,7 @@ static void render_popover(Display *dpy, Window win, GC gc, Visual *vis, int dep
 
                 draw_utf8_text(fb, pw, ph, 30, y0 + 20, switches[k].title, 14.5, 1, 0, txt_pri, 282, 0);
                 const char *sub = switches[k].subtitle[0] ? switches[k].subtitle
-                                                          : (switches[k].enabled ? "已开启" : "已关闭");
+                                                          : (switches[k].enabled ? SBT("已开启", "Enabled") : SBT("已关闭", "Disabled"));
                 uint32_t scol = switches[k].enabled ? make_rgb(16, 185, 129) : txt_mut;
                 draw_utf8_text(fb, pw, ph, 30, y0 + 40, sub, 12.0, 0, 0, scol, 282, 0);
 
@@ -1458,7 +1504,7 @@ static void render_popover(Display *dpy, Window win, GC gc, Visual *vis, int dep
         /* P1-3: Top-bar Capsule Privacy Visibility Section */
         if (all_item_cnt > 0 && all_items) {
             int hdr_y = 56 + sw_rows * 64 + 12;
-            draw_utf8_text(fb, pw, ph, 20, hdr_y, "顶栏胶囊隐私显隐（轻触切换显示/隐藏）", 12.5, 1, 0, txt_mut, pw - 40, 0);
+            draw_utf8_text(fb, pw, ph, 20, hdr_y, SBT("顶栏胶囊隐私显隐（轻触切换显示/隐藏）", "Top-Bar Capsule Privacy (Tap to Toggle)"), 12.5, 1, 0, txt_mut, pw - 40, 0);
             int base_y = hdr_y + 18;
             for (int k = 0; k < all_item_cnt; k++) {
                 int y0 = base_y + k * 54;
@@ -1473,7 +1519,8 @@ static void render_popover(Display *dpy, Window win, GC gc, Visual *vis, int dep
                 snprintf(cname, sizeof(cname), "%s (%s)", all_items[k].label, all_items[k].app_id);
                 draw_utf8_text(fb, pw, ph, 44, y0 + 16, cname, 13.5, 1, 0, txt_pri, 260, 0);
                 draw_utf8_text(fb, pw, ph, 44, y0 + 34,
-                               shown ? "顶栏显示中 · 点击隐私隐藏" : "已隐私隐藏 · 点击恢复显示",
+                               shown ? SBT("顶栏显示中 · 点击隐私隐藏", "Visible · Tap to hide")
+                                     : SBT("已隐私隐藏 · 点击恢复显示", "Hidden · Tap to restore"),
                                11.5, 0, 0, shown ? make_rgb(59, 130, 246) : txt_mut, 260, 0);
 
                 int tx = pw - 82, ty = y0 + 10, tw = 50, th = 26;
@@ -1495,59 +1542,59 @@ static void render_popover(Display *dpy, Window win, GC gc, Visual *vis, int dep
 
         /* P1-3: Top-right one-tap privacy hide capsule button */
         draw_round_rect(fb, pw, ph, pw - 96, 14, 80, 30, 9.0f, key_sp, 1.0f, card_bd, 0.45f, 1.0f);
-        draw_utf8_text(fb, pw, ph, pw - 56, 29, "隐藏胶囊", 12.5, 1, 0, txt_pri, 74, 1);
+        draw_utf8_text(fb, pw, ph, pw - 56, 29, SBT("隐藏胶囊", "Hide"), 12.5, 1, 0, txt_pri, 74, 1);
 
         draw_round_rect(fb, pw, ph, 16, 52, pw - 32, 104, 13.0f,
                         box_bg, 1.0f, card_bd, 0.28f, 1.0f);
 
         if (has_nwid) {
-            const char *st_val = it->online ? "已连接 ONLINE" : "已暂停 OFFLINE";
+            const char *st_val = it->online ? SBT("已连接 ONLINE", "Connected") : SBT("已暂停 OFFLINE", "Paused");
             uint32_t st_col = it->online ? make_rgb(16, 185, 129) : txt_mut;
             const char *ip_val = (it->online && it->detail[0]) ? it->detail : "—";
-            const char *net_val = it->nwid[0] ? it->nwid : (it->subtitle[0] ? it->subtitle : "未配置");
+            const char *net_val = it->nwid[0] ? it->nwid : (it->subtitle[0] ? it->subtitle : SBT("未配置", "Not set"));
 
-            draw_utf8_text(fb, pw, ph, 28, 72,  "运行状态", 13.5, 0, 0, txt_mut, 90, 0);
+            draw_utf8_text(fb, pw, ph, 28, 72,  SBT("运行状态", "Status"), 13.5, 0, 0, txt_mut, 90, 0);
             draw_utf8_text(fb, pw, ph, pw - 28, 72, st_val, 14.0, 1, 0, st_col, 220, 2);
-            draw_utf8_text(fb, pw, ph, 28, 103, "虚拟 IP", 13.5, 0, 0, txt_mut, 90, 0);
+            draw_utf8_text(fb, pw, ph, 28, 103, SBT("虚拟 IP", "Virtual IP"), 13.5, 0, 0, txt_mut, 90, 0);
             draw_utf8_text(fb, pw, ph, pw - 28, 103, ip_val, 14.5, 1, 1, txt_pri, 220, 2);
-            draw_utf8_text(fb, pw, ph, 28, 134, "网络 ID", 13.5, 0, 0, txt_mut, 90, 0);
+            draw_utf8_text(fb, pw, ph, 28, 134, SBT("网络 ID", "Network ID"), 13.5, 0, 0, txt_mut, 90, 0);
             draw_utf8_text(fb, pw, ph, pw - 28, 134, net_val, 14.0, 0, 1, txt_pri, 225, 2);
 
             uint32_t b1_col = it->online ? make_rgb(217, 119, 6) : make_rgb(16, 185, 129);
             draw_round_rect(fb, pw, ph, 16, 170, 114, 42, 11.0f, b1_col, 1.0f, b1_col, 0.9f, 1.0f);
-            draw_utf8_text(fb, pw, ph, 16 + 57, 191, it->online ? "暂停组网" : "启动组网",
+            draw_utf8_text(fb, pw, ph, 16 + 57, 191, it->online ? SBT("暂停组网", "Pause") : SBT("启动组网", "Start"),
                            14.0, 1, 0, make_rgb(255, 255, 255), 104, 1);
 
             uint32_t b2_col = make_rgb(37, 99, 235);
             draw_round_rect(fb, pw, ph, 138, 170, 132, 42, 11.0f, b2_col, 1.0f, b2_col, 0.9f, 1.0f);
-            draw_utf8_text(fb, pw, ph, 138 + 66, 191, "修改网络 ID",
+            draw_utf8_text(fb, pw, ph, 138 + 66, 191, SBT("修改网络 ID", "Edit Net ID"),
                            14.0, 1, 0, make_rgb(255, 255, 255), 124, 1);
 
             draw_round_rect(fb, pw, ph, 278, 170, 82, 42, 11.0f, key_sp, 1.0f, card_bd, 0.45f, 1.0f);
-            draw_utf8_text(fb, pw, ph, 278 + 41, 191, "关闭", 14.0, 1, 0, txt_pri, 74, 1);
+            draw_utf8_text(fb, pw, ph, 278 + 41, 191, SBT("关闭", "Close"), 14.0, 1, 0, txt_pri, 74, 1);
         } else {
             /* Generic StatusBar-only capsule popover (e.g. sys.hud) */
-            const char *st_val = it->online ? "实时监测中" : "已暂停";
+            const char *st_val = it->online ? SBT("实时监测中", "Monitoring") : SBT("已暂停", "Paused");
             uint32_t st_col = it->online ? make_rgb(16, 185, 129) : txt_mut;
-            draw_utf8_text(fb, pw, ph, 28, 72,  "组件状态", 13.5, 0, 0, txt_mut, 90, 0);
+            draw_utf8_text(fb, pw, ph, 28, 72,  SBT("组件状态", "Status"), 13.5, 0, 0, txt_mut, 90, 0);
             draw_utf8_text(fb, pw, ph, pw - 28, 72, st_val, 14.0, 1, 0, st_col, 220, 2);
-            draw_utf8_text(fb, pw, ph, 28, 103, "实时指标", 13.5, 0, 0, txt_mut, 90, 0);
+            draw_utf8_text(fb, pw, ph, 28, 103, SBT("实时指标", "Metric"), 13.5, 0, 0, txt_mut, 90, 0);
             draw_utf8_text(fb, pw, ph, pw - 28, 103, it->detail[0] ? it->detail : "—", 14.0, 1, 1, txt_pri, 225, 2);
-            draw_utf8_text(fb, pw, ph, 28, 134, "详细说明", 13.5, 0, 0, txt_mut, 90, 0);
+            draw_utf8_text(fb, pw, ph, 28, 134, SBT("详细说明", "Details"), 13.5, 0, 0, txt_mut, 90, 0);
             draw_utf8_text(fb, pw, ph, pw - 28, 134, it->subtitle[0] ? it->subtitle : it->app_id, 13.5, 0, 0, txt_mut, 225, 2);
 
             uint32_t b1_col = make_rgb(37, 99, 235);
             draw_round_rect(fb, pw, ph, 16, 170, 220, 42, 11.0f, b1_col, 1.0f, b1_col, 0.9f, 1.0f);
-            draw_utf8_text(fb, pw, ph, 16 + 110, 191, "切换顶栏显示样式",
+            draw_utf8_text(fb, pw, ph, 16 + 110, 191, SBT("切换顶栏显示样式", "Cycle Capsule Style"),
                            14.0, 1, 0, make_rgb(255, 255, 255), 210, 1);
 
             draw_round_rect(fb, pw, ph, 246, 170, 114, 42, 11.0f, key_sp, 1.0f, card_bd, 0.45f, 1.0f);
-            draw_utf8_text(fb, pw, ph, 246 + 57, 191, "关闭", 14.0, 1, 0, txt_pri, 104, 1);
+            draw_utf8_text(fb, pw, ph, 246 + 57, 191, SBT("关闭", "Close"), 14.0, 1, 0, txt_pri, 104, 1);
         }
     } else if (pop_mode == POP_MODE_ITEM_KEYPAD && it) {
         int cur_len = (int)strlen(edit_nwid);
         char hdr[96];
-        snprintf(hdr, sizeof(hdr), "修改 16 位网络 ID (%d/16)", cur_len);
+        snprintf(hdr, sizeof(hdr), SBT("修改 16 位网络 ID (%d/16)", "Edit 16-Hex Net ID (%d/16)"), cur_len);
         draw_utf8_text(fb, pw, ph, 20, 28, hdr, 15.5, 1, 0, txt_pri, pw - 40, 0);
 
         uint32_t in_bd = (cur_len == 16) ? make_rgb(16, 185, 129) : make_rgb(59, 130, 246);
@@ -1564,18 +1611,19 @@ static void render_popover(Display *dpy, Window win, GC gc, Visual *vis, int dep
                 int is_special = (c == 4 && r <= 1) || (r == 3 && c >= 3);
                 draw_round_rect(fb, pw, ph, kx, ky, 64, 43, 10.0f,
                                 is_special ? key_sp : key_bg, 1.0f, card_bd, 0.35f, 1.0f);
-                const char *kl = KEYPAD_LABELS[r][c];
+                const char *kl = keypad_label(r, c);
                 draw_utf8_text(fb, pw, ph, kx + 32, ky + 22, kl, is_special ? 13.5 : 16.5, 1, !is_special, txt_pri, 58, 1);
             }
         }
 
         draw_round_rect(fb, pw, ph, 16, 310, 104, 44, 11.0f, key_sp, 1.0f, card_bd, 0.45f, 1.0f);
-        draw_utf8_text(fb, pw, ph, 16 + 52, 332, "返回", 14.5, 1, 0, txt_pri, 94, 1);
+        draw_utf8_text(fb, pw, ph, 16 + 52, 332, SBT("返回", "Back"), 14.5, 1, 0, txt_pri, 94, 1);
 
         uint32_t save_c = (cur_len == 16) ? make_rgb(16, 185, 129) : make_rgb(100, 116, 139);
         draw_round_rect(fb, pw, ph, 128, 310, 232, 44, 11.0f, save_c, 1.0f, save_c, 0.9f, 1.0f);
         draw_utf8_text(fb, pw, ph, 128 + 116, 332,
-                       cur_len == 16 ? "保存并加入该网络" : "请输入完整 16 位十六进制",
+                       cur_len == 16 ? SBT("保存并加入该网络", "Save & Join Network")
+                                     : SBT("请输入完整 16 位十六进制", "Enter 16 Hex Characters"),
                        14.0, 1, 0, make_rgb(255, 255, 255), 220, 1);
     }
 
@@ -1882,6 +1930,7 @@ int main(int argc, char **argv) {
     SwitchItem switches[MAX_SWITCHES];
     UiPrefs prefs;
     load_ui_prefs(&prefs);
+    g_lang_en = prefs.is_en;
     PlacementResult last_pl;
     memset(&last_pl, 0, sizeof(last_pl));
     last_pl.visible = 1; last_pl.x = cur_pill_x; last_pl.w = cur_pill_w;
@@ -2192,6 +2241,10 @@ int main(int argc, char **argv) {
         if (tnow - last_poll_ms >= 350) {
             last_poll_ms = tnow;
             load_ui_prefs(&prefs);
+            if (g_lang_en != prefs.is_en) {
+                g_lang_en = prefs.is_en;
+                memset(g_item_w_cache, 0, sizeof(g_item_w_cache));
+            }
             all_cnt = load_items(all_items, MAX_ITEMS);
             for (int k = 0; k < all_cnt; k++) {
                 all_items[k].hidden = is_capsule_hidden(&prefs, all_items[k].app_id);

@@ -483,6 +483,14 @@
     background: rgba(255,255,255,0.03);
   }
   body.day-mode .storage-metric { background: #f8fafc; }
+  .lang-seg {
+    display: inline-flex; gap: 6px; flex-wrap: wrap;
+  }
+  .lang-seg .btn.active {
+    background: linear-gradient(135deg, #3b82f6, #2563eb);
+    border-color: rgba(147,197,253,0.45);
+    color: #fff;
+  }
 </style>
 </head>
 <body>
@@ -515,39 +523,39 @@
     </div>
     <button class="nav-btn active" data-tab="featured" onclick="switchTab('featured')">
       <svg viewBox="0 0 24 24"><path d="M12 2l2.6 6.6L21 9.5l-5 4.4 1.5 6.6L12 17l-5.5 3.5L8 13.9l-5-4.4 6.4-.9z"/></svg>
-      <span>精选</span>
+      <span data-i18n="nav.featured">精选</span>
     </button>
     <button class="nav-btn" data-tab="all" onclick="switchTab('all')">
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
-      <span>全部</span>
+      <span data-i18n="nav.all">全部</span>
     </button>
     <button class="nav-btn" data-tab="installed" onclick="switchTab('installed')">
       <span class="badge-dot" id="instUpdDot"></span>
       <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-      <span>已装</span>
+      <span data-i18n="nav.installed">已装</span>
     </button>
     <button class="nav-btn" data-tab="switches" onclick="switchTab('switches')">
       <svg viewBox="0 0 24 24"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="15" cy="7" r="3"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="17" r="3"/></svg>
-      <span>开关台</span>
+      <span data-i18n="nav.switches">开关台</span>
     </button>
     <button class="nav-btn" data-tab="dev" onclick="switchTab('dev')">
       <svg viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-      <span>特权SDK</span>
+      <span data-i18n="nav.sdk">特权SDK</span>
     </button>
     <div class="rail-spacer"></div>
     <button class="nav-btn" onclick="openSourcesModal()">
       <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
-      <span>源库</span>
+      <span data-i18n="nav.sources">源库</span>
     </button>
     <button class="nav-btn" onclick="openSafetyModal()">
       <span class="badge-dot red" id="safeDot"></span>
       <svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
-      <span>安全阀</span>
+      <span data-i18n="nav.safety">安全阀</span>
     </button>
     <button class="nav-btn" onclick="openUpdateModal()">
       <span class="badge-dot" id="updDot"></span>
       <svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
-      <span>自升级</span>
+      <span data-i18n="nav.update">自升级</span>
     </button>
   </aside>
 
@@ -555,17 +563,18 @@
   <div class="main">
     <header class="topbar">
       <div class="top-left">
-        <span class="top-title">PlaidBox 应用商店</span>
-        <span class="ver-chip mono" id="verChip">v2.9.9</span>
-        <span class="status-pill"><span class="dot" id="daemonDot"></span><span id="daemonTxt">连接中...</span></span>
-        <span class="status-pill mono" id="profilePill" onclick="switchTab('dev')" style="cursor:pointer;" title="点击进入兼容模拟台与硬件画像">探测车机画像...</span>
+        <span class="top-title" data-i18n="top.title">PlaidBox 应用商店</span>
+        <span class="ver-chip mono" id="verChip">v2.10.0</span>
+        <span class="status-pill"><span class="dot" id="daemonDot"></span><span id="daemonTxt" data-i18n="top.connecting">连接中...</span></span>
+        <span class="status-pill mono" id="profilePill" onclick="switchTab('dev')" style="cursor:pointer;" data-i18n-title="top.profile_tip" title="点击进入兼容模拟台与硬件画像" data-i18n="top.probing">探测车机画像...</span>
       </div>
       <div class="top-pills">
-        <span class="status-pill" id="gearPill">P 驻车安全</span>
-        <button class="btn btn-sm" id="errReportBtn" onclick="toggleErrorReporting()" title="开启后遇到安装/守护异常将自动脱敏上报诊断日志至服务端">遇错上报: 关</button>
-        <button class="btn btn-sm" id="themeBtn" onclick="cycleThemeMode()" title="循环切换：跟随车机 / 强制日间 / 强制夜间">跟随车机</button>
-        <button class="btn btn-sm" onclick="syncAllSources()">同步源</button>
-        <button class="btn btn-primary btn-sm" onclick="reloadCarUI()">刷新车机 UI</button>
+        <span class="status-pill" id="gearPill" data-i18n="top.park_safe">P 驻车安全</span>
+        <button class="btn btn-sm" id="errReportBtn" onclick="toggleErrorReporting()" data-i18n-title="top.err_report_tip" title="开启后遇到安装/守护异常将自动脱敏上报诊断日志至服务端">遇错上报: 关</button>
+        <button class="btn btn-sm" id="langBtn" onclick="cycleLanguageMode()" data-i18n-title="top.lang_tip" title="切换界面语言：跟随系统 / 简体中文 / English">语言: 自动</button>
+        <button class="btn btn-sm" id="themeBtn" onclick="cycleThemeMode()" data-i18n-title="top.theme_tip" title="循环切换：跟随车机 / 强制日间 / 强制夜间">跟随车机</button>
+        <button class="btn btn-sm" onclick="syncAllSources()" data-i18n="top.sync">同步源</button>
+        <button class="btn btn-primary btn-sm" onclick="reloadCarUI()" data-i18n="top.reload_ui">刷新车机 UI</button>
       </div>
     </header>
 
@@ -583,41 +592,41 @@
   <div class="modal">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
       <div>
-        <h2 style="margin:0;font-size:19px;">多软件源管理 · 官方源与自定义第三方源</h2>
-        <div style="font-size:12px;color:var(--muted);margin-top:4px;">所有远端拉取由宿主机 appstore-daemon (:49509) 代理并执行 ECDSA 验签，商店浏览器始终运行在断网沙箱</div>
+        <h2 style="margin:0;font-size:19px;" data-i18n="src.modal_title">多软件源管理 · 官方源与自定义第三方源</h2>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;" data-i18n="src.modal_sub">所有远端拉取由宿主机 appstore-daemon (:49509) 代理并执行 ECDSA 验签，商店浏览器始终运行在断网沙箱</div>
       </div>
-      <button class="btn btn-sm" onclick="closeSourcesModal()">完成</button>
+      <button class="btn btn-sm" onclick="closeSourcesModal()" data-i18n="common.done">完成</button>
     </div>
     <div id="pendingBanner" style="display:none;margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(16,185,129,0.16);border:1px solid rgba(52,211,153,0.45);"></div>
     <div class="modal-cols">
       <div>
-        <div style="font-size:13px;font-weight:800;margin-bottom:10px;">已订阅软件源</div>
+        <div style="font-size:13px;font-weight:800;margin-bottom:10px;" data-i18n="src.subscribed">已订阅软件源</div>
         <div id="modalSourceList"></div>
         <div style="margin-top:14px;padding:14px;border-radius:16px;border:1px dashed var(--border-hi);">
-          <div style="font-size:13px;font-weight:800;">+ 手动添加自定义第三方源 URL</div>
+          <div style="font-size:13px;font-weight:800;" data-i18n="src.add_manual">+ 手动添加自定义第三方源 URL</div>
           <div class="input-row">
             <input class="txt-input mono" id="newSourceUrl" placeholder="https://example.com/tesla-repo/index.json">
-            <button class="btn btn-primary btn-sm" onclick="addSourceFromInput()">添加并验签</button>
+            <button class="btn btn-primary btn-sm" onclick="addSourceFromInput()" data-i18n="src.add_verify">添加并验签</button>
           </div>
           <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-            <button class="btn btn-sm" onclick="fillPreset('https://plaidbox.lolis.in/geek-community-v2/index.json')">预设：极客高权限源</button>
-            <button class="btn btn-sm" onclick="fillPreset('https://plaidbox.lolis.in/official-v2/index.json')">重置官方默认地址</button>
+            <button class="btn btn-sm" onclick="fillPreset('https://plaidbox.lolis.in/geek-community-v2/index.json')" data-i18n="src.preset_community">预设：极客高权限源</button>
+            <button class="btn btn-sm" onclick="fillPreset('https://plaidbox.lolis.in/official-v2/index.json')" data-i18n="src.preset_official">重置官方默认地址</button>
           </div>
         </div>
       </div>
       <div class="glass-card" style="text-align:center;display:flex;flex-direction:column;justify-content:space-between;">
         <div>
-          <span class="tag tag-signed">车机免打字 · 手机扫码投送</span>
-          <h3 style="margin:10px 0 6px;font-size:16px;">局域网临时配对 (LAN Drop)</h3>
-          <div style="font-size:12px;color:var(--muted);line-height:1.5;">手机与车机连同一 Wi-Fi / 热点，扫码即可从手机粘贴第三方源 URL 或上传 .tpkg.tar.gz 离线包</div>
-          <div class="qr-box" id="qrSvgBox"><span style="color:#64748b;font-size:12px;">点击下方开启扫码配对</span></div>
+          <span class="tag tag-signed" data-i18n="pair.badge">车机免打字 · 手机扫码投送</span>
+          <h3 style="margin:10px 0 6px;font-size:16px;" data-i18n="pair.title">局域网临时配对 (LAN Drop)</h3>
+          <div style="font-size:12px;color:var(--muted);line-height:1.5;" data-i18n="pair.desc">手机与车机连同一 Wi-Fi / 热点，扫码即可从手机粘贴第三方源 URL 或上传 .tpkg.tar.gz 离线包</div>
+          <div class="qr-box" id="qrSvgBox"><span style="color:#64748b;font-size:12px;" data-i18n="pair.qr_hint">点击下方开启扫码配对</span></div>
           <div id="pairIpChips" style="display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0 4px;"></div>
           <div class="mono mono-accent" id="pairUrlTxt" style="font-size:11px;word-break:break-all;min-height:28px;"></div>
-          <div id="pairCountdown" style="font-size:12px;color:var(--muted);margin-top:4px;">平时配对端口完全关闭</div>
+          <div id="pairCountdown" style="font-size:12px;color:var(--muted);margin-top:4px;" data-i18n="pair.port_closed">平时配对端口完全关闭</div>
         </div>
         <div style="display:flex;gap:8px;justify-content:center;margin-top:12px;">
-          <button class="btn btn-primary btn-sm" onclick="startPair()">开启 120 秒扫码配对</button>
-          <button class="btn btn-sm" onclick="stopPair()">关闭端口</button>
+          <button class="btn btn-primary btn-sm" onclick="startPair()" data-i18n="pair.start_btn">开启 120 秒扫码配对</button>
+          <button class="btn btn-sm" onclick="stopPair()" data-i18n="pair.stop_btn">关闭端口</button>
         </div>
       </div>
     </div>
@@ -629,12 +638,12 @@
   <div class="modal" style="max-width:720px;">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
       <div>
-        <h2 style="margin:0;font-size:19px;">开机自动激活 · 双层防变砖安全阀</h2>
-        <div style="font-size:12px;color:var(--muted);margin-top:4px;">100% 零根分区补丁 · 连续异常自动熔断 + U 盘物理强制跳过挂载</div>
+        <h2 style="margin:0;font-size:19px;" data-i18n="safety.modal_title">系统设置与双层防变砖安全阀</h2>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;" data-i18n="safety.modal_sub">100% 零根分区补丁 · 多语言设置 · 连续异常自动熔断 + U 盘物理强制跳过挂载</div>
       </div>
-      <button class="btn btn-sm" onclick="closeSafetyModal()">完成</button>
+      <button class="btn btn-sm" onclick="closeSafetyModal()" data-i18n="common.done">完成</button>
     </div>
-    <div id="safetyBody" style="margin-top:14px;">正在读取安全阀状态...</div>
+    <div id="safetyBody" style="margin-top:14px;" data-i18n="safety.loading">正在读取安全阀状态...</div>
   </div>
 </div>
 
@@ -642,8 +651,8 @@
 <div class="overlay" id="updateModal" onclick="if(event.target===this)closeUpdateModal()">
   <div class="modal" style="max-width:620px;">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <h2 style="margin:0;font-size:19px;">商店热自升级 · A/B 防变砖看门狗</h2>
-      <button class="btn btn-sm" onclick="closeUpdateModal()">关闭</button>
+      <h2 style="margin:0;font-size:19px;" data-i18n="upd.modal_title">商店热自升级 · A/B 防变砖看门狗</h2>
+      <button class="btn btn-sm" onclick="closeUpdateModal()" data-i18n="common.close">关闭</button>
     </div>
     <div id="updateBody" style="margin-top:16px;"></div>
   </div>
@@ -653,25 +662,25 @@
 <div class="force-gate" id="forceUpdateGate">
   <div class="force-card">
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-      <span class="tag tag-l4">官方强制核心更新</span>
-      <span class="tag tag-official">ECDSA P-256 硬编码验签</span>
-      <span class="tag">5 秒看门狗自动回滚</span>
+      <span class="tag tag-l4" data-i18n="fgate.tag1">官方强制核心更新</span>
+      <span class="tag tag-official" data-i18n="fgate.tag2">ECDSA P-256 硬编码验签</span>
+      <span class="tag" data-i18n="fgate.tag3">5 秒看门狗自动回滚</span>
     </div>
-    <h2 id="forceGateTitle" style="margin:0 0 8px;font-size:22px;font-weight:900;">PlaidBox 应用商店强制安全更新</h2>
+    <h2 id="forceGateTitle" style="margin:0 0 8px;font-size:22px;font-weight:900;" data-i18n="fgate.default_title">PlaidBox 应用商店强制安全更新</h2>
     <p id="forceGateReason" style="margin:0 0 14px;font-size:13.5px;color:#cbd5e1;line-height:1.6;"></p>
     <div style="padding:14px 16px;border-radius:16px;background:rgba(255,255,255,0.05);border:1px solid rgba(148,163,184,0.22);font-size:13px;line-height:1.7;">
-      <div>版本变更：<b class="mono" id="forceGateVer">v2.7.1 → v2.8.0</b></div>
+      <div><span data-i18n="fgate.ver_change">版本变更：</span><b class="mono" id="forceGateVer">v2.9.9 → v2.10.0</b></div>
       <div id="forceGateNotes" style="color:#94a3b8;margin-top:4px;"></div>
     </div>
     <div id="forceUpdProgress" class="mono" style="margin-top:12px;min-height:20px;font-size:12.5px;color:#93c5fd;"></div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
-      <button class="btn btn-green" id="forceUpdBtn" style="flex:1;justify-content:center;padding:13px 18px;font-size:15px;" onclick="triggerSelfUpdate('#forceUpdProgress')">立即一键热升级（约 2 秒 · 免重启车机）</button>
+      <button class="btn btn-green" id="forceUpdBtn" style="flex:1;justify-content:center;padding:13px 18px;font-size:15px;" onclick="triggerSelfUpdate('#forceUpdProgress')" data-i18n="fgate.cta_default">立即一键热升级（约 2 秒 · 免重启车机）</button>
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(148,163,184,0.18);flex-wrap:wrap;">
-      <span style="font-size:11.5px;color:#94a3b8;">为保障车机安全，强制更新期间已锁定普通应用安装</span>
+      <span style="font-size:11.5px;color:#94a3b8;" data-i18n="fgate.lock_note">为保障车机安全，强制更新期间已锁定普通应用安装</span>
       <div style="display:flex;gap:8px;">
-        <button class="btn btn-sm" onclick="syncAllSources()">重新检查官方源</button>
-        <button class="btn btn-sm" onclick="openSafetyModal()">防变砖安全阀</button>
+        <button class="btn btn-sm" onclick="syncAllSources()" data-i18n="fgate.recheck">重新检查官方源</button>
+        <button class="btn btn-sm" onclick="openSafetyModal()" data-i18n="fgate.safety_btn">防变砖安全阀</button>
       </div>
     </div>
   </div>
@@ -682,6 +691,897 @@
 <script src="./qrcode.js"></script>
 <script>
 const API = 'http://127.0.0.1:49509';
+
+/* ============================================================================
+ * Extensible PlaidBox i18n Module (v1.0)
+ * Adding a new language only requires adding one entry to I18N_LOCALES and
+ * one key-value table to I18N_DICT[code].
+ * ============================================================================ */
+const I18N_LOCALES = [
+  { code: 'auto', labelKey: 'lang.auto' },
+  { code: 'zh-CN', nativeLabel: '简体中文' },
+  { code: 'en', nativeLabel: 'English' }
+];
+
+const I18N_DICT = {
+  'zh-CN': {
+    'page.title': 'PlaidBox 应用商店',
+    'common.done': '完成',
+    'common.close': '关闭',
+    'common.cancel': '取消',
+    'common.ignore': '忽略',
+    'common.none': '暂无',
+    'common.loading': '读取中...',
+    'common.enabled': '已开启',
+    'common.disabled': '已关闭',
+    'lang.auto': '跟随系统',
+    'lang.title': '界面语言（支持后续扩展多语言）',
+    'lang.desc': '默认跟随车机系统语言（中文自动选简体中文，其他系统语言自动选 English），并实时同步至顶部状态栏胶囊与快捷开关中心',
+    'lang.detected': '当前系统语言：{sys}',
+    'lang.btn_auto_zh': '语言: 自动(中)',
+    'lang.btn_auto_en': 'Lang: Auto(EN)',
+    'lang.btn_zh': '语言: 中文',
+    'lang.btn_en': 'Lang: EN',
+    'nav.featured': '精选',
+    'nav.all': '全部',
+    'nav.installed': '已装',
+    'nav.switches': '开关台',
+    'nav.sdk': '特权SDK',
+    'nav.sources': '源库',
+    'nav.safety': '安全阀',
+    'nav.update': '自升级',
+    'top.title': 'PlaidBox 应用商店',
+    'top.connecting': '连接中...',
+    'top.reconnecting': '重连中...',
+    'top.disconnected': '无法连接 :49509',
+    'top.mounts': ':49509 · {n} 挂载',
+    'top.probing': '探测车机画像...',
+    'top.profile_tip': '点击进入兼容模拟台与硬件画像',
+    'top.park_safe': 'P 驻车安全',
+    'top.gear_cur': '当前档位: {g}',
+    'top.gear_drive': '行车档位: {g}',
+    'top.err_report_on': '● 遇错上报: 开',
+    'top.err_report_off': '遇错上报: 关',
+    'top.err_report_tip': '开启后遇到安装/守护异常将自动脱敏上报诊断日志至服务端',
+    'top.lang_tip': '切换界面语言：跟随系统 / 简体中文 / English',
+    'top.theme_tip': '循环切换：跟随车机 / 强制日间 / 强制夜间',
+    'top.theme_auto_day': '跟随车机 · 日',
+    'top.theme_auto_night': '跟随车机 · 夜',
+    'top.theme_day': '主题：日间',
+    'top.theme_night': '主题：夜间',
+    'top.sync': '同步源',
+    'top.reload_ui': '刷新车机 UI',
+    'level.L1.name': 'L1 断网严格沙箱',
+    'level.L1.short': 'L1 断网沙箱',
+    'level.L1.desc': '原厂断网沙箱 + Kafel Seccomp，零宿主机访问，最安全',
+    'level.L2.name': 'L2 增强联网/车载桥接',
+    'level.L2.short': 'L2 联网桥接',
+    'level.L2.desc': '放开外网/局域网访问 + :9010 车辆 WebSocket 信号',
+    'level.L3.name': 'L3 总线/U盘只读 + 顶栏胶囊',
+    'level.L3.short': 'L3 宿主只读',
+    'level.L3.desc': '纯 Chromium WebApp + 车辆 DV 总线 & /media U盘读取 + 顶栏 StatusBar API',
+    'level.L4.name': 'L4 满血 Root 宿主特权',
+    'level.L4.short': 'L4 满血Root',
+    'level.L4.desc': 'UID 0 宿主机执行 + 伴生后台守护进程 + 顶栏胶囊 + 全量总线与存储权限',
+    'cap.net.internet': '外网与局域网通信 (chromium / Host Net)',
+    'cap.vehicle.bridge_9010': '原厂 :9010 车辆状态 WebSocket 订阅',
+    'cap.vehicle.dv_read': '宿主机全量 DataValue 车辆信号读取 (get-local-dv)',
+    'cap.fs.usb_media': '外接 U 盘 / 哨兵行车记录仪 (/media) 目录访问',
+    'cap.fs.persistent_rw': '持久化大容量存储 (/opt/games/usr) 读写',
+    'cap.host.root_exec': 'UID 0 宿主机 Root 诊断与自定义后端执行',
+    'cap.host.companion_service': '随商店启停的 L4 后台常驻伴生守护进程',
+    'cap.drive.allow_in_drive': 'D 档行车期间保持前台显示',
+    'cap.custom': '自定义扩展能力',
+    'trust.official': '官方 ECDSA 验签',
+    'trust.signed': '社区 TOFU 验签',
+    'trust.self_signed': '开发者离线签名',
+    'trust.local': '本地离线安装',
+    'trust.unverified': '未签名源',
+    'surf.all': '全形态 · Dock+顶栏+开关',
+    'surf.sb_sw': '顶栏+开关 · 免刷新',
+    'surf.sw_only': '仅开关 · 免刷新秒装',
+    'surf.sb_only': '仅顶栏 · 免刷新秒装',
+    'surf.dock_sw': 'Dock + 开关',
+    'surf.dock_sb': 'Dock + 顶栏',
+    'surf.dock_only': '仅 Dock 应用',
+    'card.type_switch': '免图标开关',
+    'card.type_sb': '免图标顶栏',
+    'card.type_service': '后台服务',
+    'card.type_webapp': '网页应用',
+    'card.drive_ok': '行车可用',
+    'card.park_only': '仅 P 档',
+    'card.compat_ok': '完美兼容本车',
+    'card.compat_warn': '需注意兼容',
+    'card.btn_get': '获取',
+    'card.btn_hijack': '防劫持拦截',
+    'card.btn_need_store': '需升商店',
+    'card.btn_update': '更新',
+    'card.btn_manage': '权限/日志',
+    'card.need_store_ver': '需商店 v{v}+',
+    'card.auto_pinned': '已按本车匹配 v{v}',
+    'card.auto_pinned_tip': '最新 v{v} 不兼容当前车机画像，已自动优选兼容版',
+    'card.multi_ver': '多版本 ({n})',
+    'hero.official_tag': '官方精选源',
+    'hero.zero_patch': '零补丁可逆运行',
+    'hero.server_push': '服务端精选推送',
+    'hero.default_title': 'PlaidBox · Tesla INFOZ 应用商店',
+    'hero.default_desc': '支持官方 ECDSA 验签源与自定义第三方源，提供 L1~L4 四级权限引擎与手机扫码局域网添源。',
+    'hero.cta_manage': '管理权限与详情',
+    'hero.cta_install': '审阅权限并安装',
+    'hero.cta_update': '检查商店更新',
+    'hero.add_qr': '+ 扫码添加第三方源',
+    'hero.fp_prefix': '指纹 ',
+    'hero.ecdsa_push': '官方 ECDSA 签名推送',
+    'matrix.title': '多软件源矩阵',
+    'matrix.sub': '点击按源筛选 · 已启用 Source-Pinning 防劫持',
+    'matrix.manage': '+ 管理源',
+    'matrix.all_sources': '全部已启用源',
+    'matrix.local_only': '本地扫码离线安装',
+    'matrix.count': '{n} 款',
+    'matrix.local_tag': '{n} 款 · 本地',
+    'section.installed': '已安装应用 ({n})',
+    'section.catalog': '应用目录 ({n})',
+    'section.filtered': '源筛选结果 ({n})',
+    'section.update_all': '一键全部更新 ({n})',
+    'section.search_ph': '搜索应用名、ID 或软件源...',
+    'section.empty': '暂无匹配应用，点击左侧「源库」添加更多第三方软件源',
+    'storage.title': '持久化存储与缓存治理 (/opt/games)',
+    'storage.tag': '保护原厂数据 · 仅清理 PlaidBox 缓存',
+    'storage.desc': '自动裁剪过期安装包缓存，支持一键清理历史商店版本与已卸载应用遗留数据（保留当前与上一版 A/B 热回滚镜像）',
+    'storage.gc_btn': '一键清理缓存与旧版',
+    'storage.free': '/opt/games 可用空间',
+    'storage.used_pct': '({p}% 已用)',
+    'storage.reclaimable': '安装包与旧版本缓存',
+    'storage.rollbacks': '应用 N-1 回滚快照',
+    'storage.orphans': '已卸载应用遗留数据 ({n})',
+    'storage.opt_rollbacks': '同时清空全部应用 N-1 回滚快照 ({sz})',
+    'storage.opt_orphans': '同时清除已卸载应用遗留数据 ({sz})',
+    'sw.hero_sync': '顶栏快捷控制中心同步 · {a}/{t} 已开启',
+    'sw.hero_cap': '顶栏胶囊显隐 · {v}/{t} 显示中',
+    'sw.hero_title': 'PlaidBox 快捷开关台 & 顶栏隐私显隐',
+    'sw.hero_desc': '支持按单胶囊或一键隐身隐藏顶栏 ZeroTier IP / CPU 胶囊（后台服务持续运行不断网），亦可在顶栏胶囊弹窗右上角点击「隐藏胶囊」或在「开关」控制中心随时恢复。',
+    'sw.cap_sec': '顶栏状态胶囊与隐私显隐 ({v}/{t} 显示)',
+    'sw.show_all': '恢复全部胶囊显示',
+    'sw.hide_all': '一键隐私隐藏全部胶囊',
+    'sw.cap_shown': '顶栏显示中',
+    'sw.cap_hidden': '已隐私隐藏',
+    'sw.cap_shown_desc': '乘客可见状态：点击右侧开关或顶栏胶囊面板右上角「隐藏胶囊」即可临时隐身（不中断后台服务）',
+    'sw.cap_hidden_desc': '已从屏幕顶部隐藏；后台服务正常运行，轻触右侧开关或在顶栏「开关」下拉中心即可一键恢复',
+    'sw.cap_empty': '当前暂无运行中的顶栏状态胶囊',
+    'sw.sec': '快捷开关组件 ({a}/{t} 已开启)',
+    'sw.empty': '当前暂未安装带「快捷开关」形态的插件，可从下方一键安装免图标开关组件！',
+    'sw.discover': '可安装的开关组件 ({n})',
+    'sw.on_running': '已开启运行中',
+    'dev.tag_eco': '纯 Chromium WebApp 生态 (L1~L4)',
+    'dev.tag_sb': '顶栏 StatusBar API · {st}',
+    'dev.sb_on': '运行中',
+    'dev.sb_off': '未启动',
+    'dev.tag_zp': '100% 零根分区补丁',
+    'dev.hero_title': '开发者满血权限 & 顶栏 StatusBar SDK',
+    'dev.hero_desc': '仅保留 2 条可逆 WebApp 内存挂载。应用通过 Chromium UI + L4 Root 伴生服务 + 顶部系统状态栏胶囊 API（plaidbox-statusbar）实现原生级体验，天然跨 AMD Ryzen / Intel Atom 平台。',
+    'dev.active_svcs': '活跃 L4 伴生服务: {svcs} · 顶栏守护: {sb}',
+    'dev.add_src': '添加自定义软件源',
+    'dev.sim_title': '开源软件源多车型/固件兼容模拟台',
+    'dev.sim_profile': '当前画像：',
+    'dev.sim_fw': '固件',
+    'dev.sim_screen': '屏幕',
+    'dev.sim_mock_tag': '模拟中',
+    'dev.sim_real_tag': '实车探测',
+    'dev.sim_btn_intel': '模拟老款 Intel 车机 (ice · 竖屏 Model S · v2023.44)',
+    'dev.sim_btn_reset': '恢复本车真实画像',
+    'dev.sdk_title': '纯 Chromium 开源软件源工具链 & 顶栏 StatusBar API（宿主电脑 / 应用内）',
+    'drawer.no_caps': '无需特殊扩展权限（纯离线断网沙箱）',
+    'drawer.diag_title': '运行诊断、日志与数据管理',
+    'drawer.data_size': '数据占用: {sz}',
+    'drawer.data_dir': '数据目录: {dir}',
+    'drawer.svc_running': '伴生服务运行中 · PID {pid}',
+    'drawer.svc_stopped': '伴生服务未运行',
+    'drawer.heartbeat': '心跳: {hb}',
+    'drawer.refresh_logs': '刷新日志',
+    'drawer.view_logs': '查看运行日志',
+    'drawer.clear_logs': '清空日志',
+    'drawer.restart_svc': '重启伴生服务',
+    'drawer.clear_data': '一键清理应用数据',
+    'drawer.no_logs': '(暂无日志)',
+    'drawer.loading_logs': '正在拉取应用日志...',
+    'drawer.compat_title': '本车软硬件兼容性核对报告 (v{v})',
+    'drawer.new_ver': '发现新版本 · v{old} → v{ver}',
+    'drawer.data_kept': '数据与令牌无损保留',
+    'drawer.default_changelog': '包含性能与稳定性优化',
+    'drawer.auto_pinned_title': '已按本车软硬件画像自动优选 v{v}',
+    'drawer.auto_pinned_desc': '源内最新 v{latest} 不兼容当前车机画像，已自动为您匹配兼容的最高版本。',
+    'drawer.ver_list_title': '源内多版本列表（已按本车画像自动优选）',
+    'drawer.cur_installed': '当前已装',
+    'drawer.recommended': '本车优选',
+    'drawer.compat_short_ok': '兼容本车',
+    'drawer.compat_short_bad': '不兼容',
+    'drawer.regular_release': '常规发布',
+    'drawer.need_store_title': '需先升级 PlaidBox 应用商店',
+    'drawer.need_store_body': '版本 v{v} 依赖 PlaidBox >= v{min} 的新版车机接口（当前商店为 v{cur}），为防止运行崩溃已自动阻止直接安装。',
+    'drawer.btn_upgrade_store': '立即升级 PlaidBox 商店（需 v{min}+）',
+    'drawer.hijack_title': 'Source-Pinning 防劫持已拦截',
+    'drawer.hijack_body': '应用 ID {id} 归属于官方源或已钉扎来源，拒绝从第三方源覆盖安装或升级。',
+    'drawer.force_install_chk': '我已知晓风险，忽略兼容建议强制安装 v{v}',
+    'drawer.force_try_chk': '我已知晓风险，忽略兼容建议强制尝试安装',
+    'drawer.wipe_data_chk': '卸载时同时清除应用数据、插件配置与日志{sz}',
+    'drawer.save_perm': '保存权限 ({lv})',
+    'drawer.upgrade_to': '升级至 v{v}',
+    'drawer.switch_to': '切换至 v{v}',
+    'drawer.rollback_to': '回退至 v{v}',
+    'drawer.removing': '卸载中...',
+    'drawer.remove': '卸载',
+    'drawer.compat_warn_btn': '存在兼容告警（需勾选上方确认）',
+    'drawer.install_btn': '确认授权 ({lv}) 并安装 v{v}',
+    'drawer.hint_prefix': '使用入口提示：',
+    'drawer.hint_no_dock_sw': '本组件为免图标形态（不占启动器格子，安装/卸载免刷新车机 UI）：请点击屏幕最上方状态栏的「开关」控制中心或左侧「开关台」直接启停。',
+    'drawer.hint_no_dock_sb': '本组件为免图标形态（不占启动器格子，安装/卸载免刷新车机 UI）：已直接在屏幕最上方状态栏显示实时微胶囊，轻触胶囊可切换样式。',
+    'drawer.hint_zt': '全形态已激活：顶栏点击 ZT 胶囊可快捷开关或改 16 位网络 ID；顶栏「开关」与左侧「开关台」均可同步开关；底部「...」→ ZeroTier 可自定义顶栏样式。',
+    'drawer.hint_local': '本地扫码离线安装应用：若刚安装完未在底部「...」应用启动器看到图标，请点击顶栏「刷新车机 UI」；可随时在此调整 L1~L4 权限、查看日志或一键卸载。',
+    'drawer.hint_dock': '本抽屉用于管理权限与查看日志；请点击屏幕底部「...」应用启动器中的应用图标打开使用。',
+    'drawer.source_label': '来源：{name}',
+    'drawer.pkg_sha': '包校验 SHA-256',
+    'drawer.pub_fp': '源公钥指纹',
+    'drawer.unsigned_fp': '无签名（仅允许默认 L1，需手动授权提权）',
+    'drawer.ver_notes': '版本更新说明 (v{v})',
+    'drawer.caps_title': '开发者声明的能力清单',
+    'drawer.perm_title': '车主最终授权等级（可覆盖开发者请求）',
+    'src.modal_title': '多软件源管理 · 官方源与自定义第三方源',
+    'src.modal_sub': '所有远端拉取由宿主机 appstore-daemon (:49509) 代理并执行 ECDSA 验签，商店浏览器始终运行在断网沙箱',
+    'src.subscribed': '已订阅软件源',
+    'src.add_manual': '+ 手动添加自定义第三方源 URL',
+    'src.add_verify': '添加并验签',
+    'src.preset_community': '预设：极客高权限源',
+    'src.preset_official': '重置官方默认地址',
+    'src.core_tag': '核心源',
+    'src.disable': '停用',
+    'src.enable': '启用',
+    'src.remove': '移除',
+    'src.no_pubkey': '无公钥签名',
+    'pair.badge': '车机免打字 · 手机扫码投送',
+    'pair.title': '局域网临时配对 (LAN Drop)',
+    'pair.desc': '手机与车机连同一 Wi-Fi / 热点，扫码即可从手机粘贴第三方源 URL 或上传 .tpkg.tar.gz 离线包',
+    'pair.qr_hint': '点击下方开启扫码配对',
+    'pair.port_closed': '平时配对端口完全关闭',
+    'pair.port_auto_closed': '配对端口已自动关闭',
+    'pair.port_safe_closed': '配对端口已安全关闭',
+    'pair.start_btn': '开启 120 秒扫码配对',
+    'pair.stop_btn': '关闭端口',
+    'pair.no_lan_html': '未检测到车机 Wi-Fi / 热点或组网 IP<br><span style="color:#64748b;font-size:11px;">（已自动过滤车内网关 192.168.90.x）</span><br>请将车机连接手机热点，二维码将自动出现',
+    'pair.wait_lan': '端口 :{port} 已就绪 · 等待车机连入 Wi-Fi / 热点（剩余 {sec} 秒）',
+    'pair.token_cd': '一次性令牌有效 · 剩余 {sec} 秒{extra}',
+    'pair.bound_ip': ' · 已锁定提交手机 IP {ip}',
+    'pair.seen_ip': ' · 已扫码预览 {ip}',
+    'pair.wait_scan': ' · 等待手机扫码',
+    'pair.sas': '核验码 {code}',
+    'pair.from_ip': '来源手机 {ip}',
+    'pair.recv_src': '收到第三方源投送',
+    'pair.confirm_sub': '核验一致 · 确认订阅',
+    'pair.recv_pkg': '离线包：{name} ({id} v{ver})',
+    'pair.grant_perm': '授予权限：',
+    'pair.force_compat': '忽略兼容告警强制安装',
+    'pair.confirm_inst': '核验一致 · 安装 ({lv})',
+    'pair.destroy_pkg': '销毁拦截包',
+    'pair.sig_official': '官方 ECDSA 离线签名',
+    'pair.sig_self': '开发者自签名 (TOFU 钉扎)',
+    'pair.sig_unsigned': '未签名离线包 · 默认锁死 L1 断网沙箱',
+    'pair.qr_missing': '二维码组件未加载',
+    'safety.modal_title': '系统设置与双层防变砖安全阀',
+    'safety.modal_sub': '100% 零根分区补丁 · 多语言设置 · 连续异常自动熔断 + U 盘物理强制跳过挂载',
+    'safety.loading': '正在读取安全阀实时状态...',
+    'safety.load_err': '无法读取安全阀状态：',
+    'safety.load_timeout': '读取安全阀状态超时，请稍候重试',
+    'safety.tripped_title': '安全阀已触发熔断保护',
+    'safety.tripped_default': '已跳过开机挂载以保护原厂车机',
+    'safety.autostart_title': '开机自动激活 PlaidBox（RAM 可逆挂载）',
+    'safety.autostart_desc': '开启后每次车机重启将自动挂载商店与已安装应用，并启动 20 秒健康自检看门狗',
+    'safety.autostart_on': '已开启 · 点击停用',
+    'safety.autostart_off': '已停用 · 点击开启',
+    'safety.v1_title': '安全阀 #1 · 连续崩溃自动熔断',
+    'safety.v1_tripped': '已熔断',
+    'safety.v1_ok': '正常',
+    'safety.v1_desc': '挂载前计数 +1 并落盘 sync（同次开机不重复计数）；车机稳定运行 20 秒后自动清零。连续 2 次异常立即自动熔断跳过挂载。',
+    'safety.v1_reset_btn': '重置崩溃计数 / 解除熔断',
+    'safety.v2_title': '安全阀 #2 · U 盘物理免变砖开关',
+    'safety.v2_detected': '已检测到安全阀 U 盘',
+    'safety.v2_none': '未插安全阀 U 盘',
+    'safety.v2_desc': '极端故障时，在任意 U 盘根目录新建空文件 PLAIDBOX_SAFE_MODE 可跳过挂载；新建 PLAIDBOX_RESET 可无损解除熔断恢复挂载。',
+    'safety.v2_hit': '命中路径: {p}',
+    'safety.diag_title': '故障诊断与遇错自动上报（零 VIN / 匿名脱敏）',
+    'safety.diag_desc': '开启后当安装报错、守护异常拉起或前端报错时，自动脱敏上传系统资源与最近日志到服务端后台，方便精准排障。',
+    'safety.diag_on': '● 遇错自动上报：已开启',
+    'safety.diag_off': '遇错自动上报：已关闭',
+    'safety.diag_now': '立即一键上报诊断日志',
+    'safety.hook_title': '实车开机自启入口脚本（免改 SquashFS）',
+    'safety.last_healthy': '最近健康确认：',
+    'safety.not_recorded': '尚未记录',
+    'upd.modal_title': '商店热自升级 · A/B 防变砖看门狗',
+    'upd.cur_ver': '当前商店版本：',
+    'upd.daemon_ver': '（守护进程 v{v}）',
+    'upd.prev_ver': '可回退上一版本：',
+    'upd.guarantees': '升级安全保障：仅认内置官方 ECDSA P-256 公钥 + 预检 --self-test + 5 秒看门狗自动回滚（免重启 QtCar）',
+    'upd.rolled_back': '上次升级触发自动回滚：{r}',
+    'upd.last_auto': '最近一次自动升级：v{from} → v{to} ({at})',
+    'upd.auto_title': '后台空闲自动更新商店',
+    'upd.auto_desc': 'PlaidBox 不在前台且驻车 P 档空闲时，自动拉取官方验签新版并静默热升级',
+    'upd.auto_on': '● 已开启',
+    'upd.auto_off': '已关闭',
+    'upd.new_found': '发现官方商店新版本 v{v}',
+    'upd.cta_now': '一键热升级至 v{v}（约 2 秒）',
+    'upd.up_to_date': '当前已是官方源最新版本。可点击下方按钮立即检查更新。',
+    'upd.check_btn': '检查官方更新',
+    'upd.rollback_btn': '一键热回退至 v{v}',
+    'upd.prog_downloading': '正在下载官方升级包、验签 ECDSA 与执行 --self-test 预检...',
+    'upd.prog_waiting': '{msg} 正在等待新版守护进程就绪...',
+    'upd.prog_aborted': '升级中止：{msg}',
+    'upd.prog_timeout': '升级请求超时或连接中断，请检查网络后重试。',
+    'upd.prog_ok_reload': '热切换成功 (v{v})！正在刷新界面...',
+    'upd.prog_wait_timeout': '等待超时，请手动刷新页面查看状态。',
+    'upd.prog_rb_start': '正在热回退至上一版本...',
+    'upd.prog_rb_fail': '回退失败：{msg}',
+    'upd.prog_rb_timeout': '回退请求超时或连接中断，请稍候重试。',
+    'fgate.tag1': '官方强制核心更新',
+    'fgate.tag2': 'ECDSA P-256 硬编码验签',
+    'fgate.tag3': '5 秒看门狗自动回滚',
+    'fgate.default_title': 'PlaidBox 应用商店强制安全更新',
+    'fgate.default_reason': '官方服务端已下发必装安全更新，请先升级商店后继续使用。',
+    'fgate.ver_change': '版本变更：',
+    'fgate.cta_default': '立即一键热升级（约 2 秒 · 免重启车机）',
+    'fgate.cta_ver': '立即一键热升级至 v{v}（约 2 秒 · 免重启车机）',
+    'fgate.lock_note': '为保障车机安全，强制更新期间已锁定普通应用安装',
+    'fgate.recheck': '重新检查官方源',
+    'fgate.safety_btn': '防变砖安全阀',
+    'toast.bg_upgraded_reload': 'PlaidBox 已在后台升级至 v{v}，正在刷新界面...',
+    'toast.bg_upgraded_done': '✓ 已为您在后台静默升级至 PlaidBox v{v}',
+    'toast.syncing': '正在并发极速同步并验签全部已启用软件源...',
+    'toast.sync_timeout': '同步请求超时或后台繁忙，请稍候重试',
+    'toast.reload_timeout': '刷新请求超时或连接中断，请稍候重试',
+    'toast.job_cancelled': '已取消下载任务，可重新点击安装',
+    'toast.force_upd_block': '官方已启用商店强制更新，请先完成商店升级',
+    'toast.job_started': '已启动后台下载与校验：{name} v{v}',
+    'toast.job_fail': '启动下载任务失败',
+    'toast.job_timeout': '启动安装请求超时或连接中断，请稍候重试',
+    'toast.update_all_start': '正在启动全部兼容新版本的后台批量更新...',
+    'toast.rollback_start': '正在将 {name} 回退至上一版本 v{v}...',
+    'toast.removing': '正在卸载 {name}...',
+    'toast.already_removed': '该应用已卸载，正在刷新列表...',
+    'toast.src_enter_url': '请输入软件源 index.json 地址',
+    'toast.src_adding': '宿主机正在拉取并校验软件源签名...',
+    'toast.pair_no_lan': '端口已开启，请将车机连接手机热点获取局域网 IP',
+    'toast.pair_started': '已开启 120 秒手机扫码配对通道',
+    'toast.pair_inst_reload': '已安装 {id}！已切至「已装」列表；如需在底部「...」显示图标，请点击顶部「刷新车机 UI」',
+    'toast.manual_err_sending': '正在脱敏打包诊断日志并上报服务端...',
+    'toast.gc_running': '正在清理安装包缓存与历史冗余文件...',
+    'toast.restarting_svc': '正在重启 L4 伴生服务...',
+    'toast.checking_store_upd': '正在检查官方源最新版 PlaidBox 商店...',
+    'toast.hero_app_missing': '未在已启用源中找到推荐应用 {id}，请先在「源库」添加对应软件源',
+    'toast.theme_synced': '主题模式已同步至顶栏与商店',
+    'toast.theme_local': '主题同步超时，已先在本地生效',
+    'toast.lang_local': '语言已在商店生效，守护同步超时'
+  },
+  'en': {
+    'page.title': 'PlaidBox App Store',
+    'common.done': 'Done',
+    'common.close': 'Close',
+    'common.cancel': 'Cancel',
+    'common.ignore': 'Dismiss',
+    'common.none': 'None',
+    'common.loading': 'Loading...',
+    'common.enabled': 'Enabled',
+    'common.disabled': 'Disabled',
+    'lang.auto': 'Follow System',
+    'lang.title': 'Display Language (Extensible i18n)',
+    'lang.desc': 'Defaults to your Tesla MCU system language (Chinese → 简体中文, other locales → English) and syncs live to the top status bar & quick switches.',
+    'lang.detected': 'System locale: {sys}',
+    'lang.btn_auto_zh': '语言: 自动(中)',
+    'lang.btn_auto_en': 'Lang: Auto(EN)',
+    'lang.btn_zh': '语言: 中文',
+    'lang.btn_en': 'Lang: EN',
+    'nav.featured': 'Featured',
+    'nav.all': 'All Apps',
+    'nav.installed': 'Installed',
+    'nav.switches': 'Switches',
+    'nav.sdk': 'Dev SDK',
+    'nav.sources': 'Sources',
+    'nav.safety': 'Settings',
+    'nav.update': 'Updates',
+    'top.title': 'PlaidBox Store',
+    'top.connecting': 'Connecting...',
+    'top.reconnecting': 'Reconnecting...',
+    'top.disconnected': 'Daemon :49509 offline',
+    'top.mounts': ':49509 · {n} mounts',
+    'top.probing': 'Probing MCU...',
+    'top.profile_tip': 'Open compatibility simulator & hardware profile',
+    'top.park_safe': 'P Park Safe',
+    'top.gear_cur': 'Gear: {g}',
+    'top.gear_drive': 'Drive Gear: {g}',
+    'top.err_report_on': '● Telemetry: ON',
+    'top.err_report_off': 'Telemetry: OFF',
+    'top.err_report_tip': 'Automatically send anonymized crash & install diagnostics when enabled',
+    'top.lang_tip': 'Cycle display language: Follow System / 简体中文 / English',
+    'top.theme_tip': 'Cycle theme: Auto (Vehicle) / Light / Dark',
+    'top.theme_auto_day': 'Auto · Light',
+    'top.theme_auto_night': 'Auto · Dark',
+    'top.theme_day': 'Theme: Light',
+    'top.theme_night': 'Theme: Dark',
+    'top.sync': 'Sync',
+    'top.reload_ui': 'Reload UI',
+    'level.L1.name': 'L1 Strict Offline Sandbox',
+    'level.L1.short': 'L1 Sandbox',
+    'level.L1.desc': 'Stock offline sandbox + Kafel seccomp, zero host access, safest',
+    'level.L2.name': 'L2 Network & Vehicle Bridge',
+    'level.L2.short': 'L2 Network',
+    'level.L2.desc': 'Internet/LAN access + :9010 vehicle WebSocket signals',
+    'level.L3.name': 'L3 Bus/USB Read-Only + TopBar',
+    'level.L3.short': 'L3 Read-Only',
+    'level.L3.desc': 'Pure Chromium WebApp + DV bus & /media USB read + StatusBar API',
+    'level.L4.name': 'L4 Full Root Host Privilege',
+    'level.L4.short': 'L4 Root',
+    'level.L4.desc': 'UID 0 host execution + companion daemon + StatusBar + full bus & storage access',
+    'cap.net.internet': 'Internet & LAN networking (Chromium / Host Net)',
+    'cap.vehicle.bridge_9010': 'Stock :9010 vehicle WebSocket subscription',
+    'cap.vehicle.dv_read': 'Host DataValue vehicle bus read (get-local-dv)',
+    'cap.fs.usb_media': 'USB drive / Dashcam (/media) directory access',
+    'cap.fs.persistent_rw': 'Persistent high-capacity storage (/opt/games/usr) R/W',
+    'cap.host.root_exec': 'UID 0 host Root diagnostics & backend execution',
+    'cap.host.companion_service': 'Managed L4 background companion daemon',
+    'cap.drive.allow_in_drive': 'Keep foreground UI active while in Drive (D)',
+    'cap.custom': 'Custom extended capability',
+    'trust.official': 'Official ECDSA Verified',
+    'trust.signed': 'Community TOFU Signed',
+    'trust.self_signed': 'Developer Offline Signed',
+    'trust.local': 'Local Offline Install',
+    'trust.unverified': 'Unsigned Source',
+    'surf.all': 'All Surfaces · Dock+Bar+Switch',
+    'surf.sb_sw': 'TopBar + Switch · Instant',
+    'surf.sw_only': 'Switch Only · No Reload',
+    'surf.sb_only': 'TopBar Only · No Reload',
+    'surf.dock_sw': 'Dock + Switch',
+    'surf.dock_sb': 'Dock + TopBar',
+    'surf.dock_only': 'Dock App',
+    'card.type_switch': 'Quick Switch',
+    'card.type_sb': 'TopBar Capsule',
+    'card.type_service': 'Service',
+    'card.type_webapp': 'WebApp',
+    'card.drive_ok': 'Drive OK',
+    'card.park_only': 'Park Only',
+    'card.compat_ok': 'Compatible',
+    'card.compat_warn': 'Check Compat',
+    'card.btn_get': 'Get',
+    'card.btn_hijack': 'Blocked',
+    'card.btn_need_store': 'Update Store',
+    'card.btn_update': 'Update',
+    'card.btn_manage': 'Manage',
+    'card.need_store_ver': 'Requires v{v}+',
+    'card.auto_pinned': 'Auto-Matched v{v}',
+    'card.auto_pinned_tip': 'Latest v{v} is incompatible with this MCU; matched best compatible version',
+    'card.multi_ver': '{n} Versions',
+    'hero.official_tag': 'Official Verified Source',
+    'hero.zero_patch': 'Zero-Patch Reversible',
+    'hero.server_push': 'Featured Spotlight',
+    'hero.default_title': 'PlaidBox · Tesla App Store',
+    'hero.default_desc': 'Official ECDSA-verified and third-party sources with L1–L4 privilege controls and phone QR LAN Drop.',
+    'hero.cta_manage': 'Permissions & Details',
+    'hero.cta_install': 'Review & Install',
+    'hero.cta_update': 'Check Store Updates',
+    'hero.add_qr': '+ Add Source via QR',
+    'hero.fp_prefix': 'Key ',
+    'hero.ecdsa_push': 'Official ECDSA Signed',
+    'matrix.title': 'Repository Matrix',
+    'matrix.sub': 'Click to filter · Source-Pinning anti-hijack active',
+    'matrix.manage': '+ Sources',
+    'matrix.all_sources': 'All Enabled Sources',
+    'matrix.local_only': 'Local Offline Installs',
+    'matrix.count': '{n} apps',
+    'matrix.local_tag': '{n} apps · Local',
+    'section.installed': 'Installed Apps ({n})',
+    'section.catalog': 'App Catalog ({n})',
+    'section.filtered': 'Filtered Apps ({n})',
+    'section.update_all': 'Update All ({n})',
+    'section.search_ph': 'Search apps, ID, or source...',
+    'section.empty': 'No matching apps. Open "Sources" on the left to add repositories.',
+    'storage.title': 'Persistent Storage & Cache (/opt/games)',
+    'storage.tag': 'OEM Safe · PlaidBox Cache Only',
+    'storage.desc': 'Prunes expired package caches, old store versions, and orphan app data while keeping current + previous A/B rollback slots.',
+    'storage.gc_btn': 'Clean Cache & Old Slots',
+    'storage.free': '/opt/games Free Space',
+    'storage.used_pct': '({p}% used)',
+    'storage.reclaimable': 'Package & Old Slot Cache',
+    'storage.rollbacks': 'App N-1 Rollback Snapshots',
+    'storage.orphans': 'Orphan App Data ({n})',
+    'storage.opt_rollbacks': 'Also clear all app N-1 rollback snapshots ({sz})',
+    'storage.opt_orphans': 'Also remove uninstalled app leftover data ({sz})',
+    'sw.hero_sync': 'Top-Bar Quick Switches Synced · {a}/{t} ON',
+    'sw.hero_cap': 'Top-Bar Capsules · {v}/{t} Visible',
+    'sw.hero_title': 'Quick Switches & Top-Bar Capsule Privacy',
+    'sw.hero_desc': 'Hide individual or all top-bar status capsules (ZeroTier IP / CPU HUD) for passenger privacy without stopping background services.',
+    'sw.cap_sec': 'Top-Bar Capsules & Privacy ({v}/{t} Visible)',
+    'sw.show_all': 'Show All Capsules',
+    'sw.hide_all': 'Hide All Capsules',
+    'sw.cap_shown': 'Visible',
+    'sw.cap_hidden': 'Hidden',
+    'sw.cap_shown_desc': 'Visible on top bar: toggle here or tap "Hide" inside the capsule popover (background service keeps running).',
+    'sw.cap_hidden_desc': 'Hidden from top bar while service stays active. Toggle here or via the top-bar Quick Switch popover to restore.',
+    'sw.cap_empty': 'No active top-bar capsules right now.',
+    'sw.sec': 'Quick Switch Plugins ({a}/{t} ON)',
+    'sw.empty': 'No Quick Switch plugins installed yet. Install one below with zero UI reload!',
+    'sw.discover': 'Available Switch Plugins ({n})',
+    'sw.on_running': 'Enabled & Running',
+    'dev.tag_eco': 'Pure Chromium WebApp Ecosystem (L1–L4)',
+    'dev.tag_sb': 'StatusBar API · {st}',
+    'dev.sb_on': 'Running',
+    'dev.sb_off': 'Stopped',
+    'dev.tag_zp': '100% Zero Rootfs Patch',
+    'dev.hero_title': 'Privileged SDK & StatusBar API',
+    'dev.hero_desc': 'Uses only 2 reversible RAM overlays. Apps combine Chromium UI, L4 Root companion daemons, and the X11 StatusBar API across AMD Ryzen (infoz) & Intel Atom (ice).',
+    'dev.active_svcs': 'Active L4 services: {svcs} · StatusBar: {sb}',
+    'dev.add_src': 'Add Custom Source',
+    'dev.sim_title': 'Multi-Vehicle / Firmware Compatibility Simulator',
+    'dev.sim_profile': 'Active Profile: ',
+    'dev.sim_fw': 'Firmware',
+    'dev.sim_screen': 'Screen',
+    'dev.sim_mock_tag': 'Simulated',
+    'dev.sim_real_tag': 'Live Hardware',
+    'dev.sim_btn_intel': 'Simulate Legacy Intel MCU (ice · Portrait Model S · v2023.44)',
+    'dev.sim_btn_reset': 'Restore Live Vehicle Profile',
+    'dev.sdk_title': 'Open-Source Repo CLI Toolchain & In-App StatusBar API',
+    'drawer.no_caps': 'No extended host permissions required (offline sandbox)',
+    'drawer.diag_title': 'Diagnostics, Logs & Data',
+    'drawer.data_size': 'Data: {sz}',
+    'drawer.data_dir': 'Data dir: {dir}',
+    'drawer.svc_running': 'Companion Running · PID {pid}',
+    'drawer.svc_stopped': 'Companion Stopped',
+    'drawer.heartbeat': 'Heartbeat: {hb}',
+    'drawer.refresh_logs': 'Refresh Logs',
+    'drawer.view_logs': 'View Logs',
+    'drawer.clear_logs': 'Clear Logs',
+    'drawer.restart_svc': 'Restart Service',
+    'drawer.clear_data': 'Clear App Data',
+    'drawer.no_logs': '(No logs yet)',
+    'drawer.loading_logs': 'Fetching application logs...',
+    'drawer.compat_title': 'Vehicle Compatibility Report (v{v})',
+    'drawer.new_ver': 'Update Available · v{old} → v{ver}',
+    'drawer.data_kept': 'Data & tokens preserved',
+    'drawer.default_changelog': 'Performance & stability improvements',
+    'drawer.auto_pinned_title': 'Auto-Matched v{v} for This Vehicle',
+    'drawer.auto_pinned_desc': 'Latest v{latest} is incompatible with this MCU profile; matched the highest compatible release.',
+    'drawer.ver_list_title': 'Available Versions (Auto-Matched)',
+    'drawer.cur_installed': 'Installed',
+    'drawer.recommended': 'Best Match',
+    'drawer.compat_short_ok': 'Compatible',
+    'drawer.compat_short_bad': 'Incompatible',
+    'drawer.regular_release': 'Standard release',
+    'drawer.need_store_title': 'PlaidBox Store Upgrade Required',
+    'drawer.need_store_body': 'Version v{v} requires PlaidBox >= v{min} (current: v{cur}). Direct install is blocked to prevent runtime errors.',
+    'drawer.btn_upgrade_store': 'Upgrade PlaidBox Store (Requires v{min}+)',
+    'drawer.hijack_title': 'Blocked by Source-Pinning',
+    'drawer.hijack_body': 'App ID {id} is pinned to Official or another trusted source and cannot be overwritten from a third-party repo.',
+    'drawer.force_install_chk': 'I understand the risks — force install v{v}',
+    'drawer.force_try_chk': 'I understand the risks — force install anyway',
+    'drawer.wipe_data_chk': 'Also delete app data, config & logs on uninstall{sz}',
+    'drawer.save_perm': 'Save Level ({lv})',
+    'drawer.upgrade_to': 'Update to v{v}',
+    'drawer.switch_to': 'Switch to v{v}',
+    'drawer.rollback_to': 'Rollback to v{v}',
+    'drawer.removing': 'Removing...',
+    'drawer.remove': 'Uninstall',
+    'drawer.compat_warn_btn': 'Compatibility Warning (Check Box Above)',
+    'drawer.install_btn': 'Authorize ({lv}) & Install v{v}',
+    'drawer.hint_prefix': 'How to launch: ',
+    'drawer.hint_no_dock_sw': 'Iconless plugin (no UI reload needed): toggle from the top-bar Quick Switch popover or the "Switches" tab.',
+    'drawer.hint_no_dock_sb': 'Iconless top-bar capsule (no UI reload needed): already active on the top bar; tap it to cycle styles.',
+    'drawer.hint_zt': 'All surfaces active: tap the top-bar ZT capsule to toggle/edit Network ID, use Quick Switches, or open ZeroTier from the "..." launcher.',
+    'drawer.hint_local': 'Local offline package: if the icon is not in the bottom "..." launcher yet, tap "Reload UI" in the top bar.',
+    'drawer.hint_dock': 'Use this drawer to manage permissions & logs; launch the app from the bottom "..." app launcher.',
+    'drawer.source_label': 'Source: {name}',
+    'drawer.pkg_sha': 'Package SHA-256',
+    'drawer.pub_fp': 'Source Key Fingerprint',
+    'drawer.unsigned_fp': 'Unsigned (defaults to L1; manual escalation required)',
+    'drawer.ver_notes': 'Release Notes (v{v})',
+    'drawer.caps_title': 'Requested Capabilities',
+    'drawer.perm_title': 'Owner Privilege Grant (Overrides Developer Default)',
+    'src.modal_title': 'Software Sources · Official & Custom Repos',
+    'src.modal_sub': 'All remote fetches & ECDSA signature checks run on host appstore-daemon (:49509); store UI stays offline-sandboxed.',
+    'src.subscribed': 'Subscribed Repositories',
+    'src.add_manual': '+ Add Custom Third-Party Source URL',
+    'src.add_verify': 'Add & Verify',
+    'src.preset_community': 'Preset: Geek Community Repo',
+    'src.preset_official': 'Reset Official Repo URL',
+    'src.core_tag': 'Core',
+    'src.disable': 'Disable',
+    'src.enable': 'Enable',
+    'src.remove': 'Remove',
+    'src.no_pubkey': 'Unsigned',
+    'pair.badge': 'Zero Typing · Phone QR Transfer',
+    'pair.title': 'Temporary LAN Pairing (LAN Drop)',
+    'pair.desc': 'Connect phone & car to the same Wi-Fi/hotspot, then scan to paste repo URLs or upload .tpkg.tar.gz packages.',
+    'pair.qr_hint': 'Tap below to open 120s pairing window',
+    'pair.port_closed': 'Pairing port stays closed when idle',
+    'pair.port_auto_closed': 'Pairing port auto-closed',
+    'pair.port_safe_closed': 'Pairing port safely closed',
+    'pair.start_btn': 'Start 120s QR Pairing',
+    'pair.stop_btn': 'Close Port',
+    'pair.no_lan_html': 'No Wi-Fi / hotspot / VPN IP detected<br><span style="color:#64748b;font-size:11px;">(Internal gateway 192.168.90.x filtered out)</span><br>Connect vehicle to your phone hotspot and the QR code will appear.',
+    'pair.wait_lan': 'Port :{port} ready · waiting for Wi-Fi / hotspot ({sec}s left)',
+    'pair.token_cd': 'One-time token active · {sec}s left{extra}',
+    'pair.bound_ip': ' · Locked to {ip}',
+    'pair.seen_ip': ' · Previewed by {ip}',
+    'pair.wait_scan': ' · Waiting for scan',
+    'pair.sas': 'Code {code}',
+    'pair.from_ip': 'Phone {ip}',
+    'pair.recv_src': 'Incoming Repository URL',
+    'pair.confirm_sub': 'Verify & Subscribe',
+    'pair.recv_pkg': 'Offline Package: {name} ({id} v{ver})',
+    'pair.grant_perm': 'Privilege Level:',
+    'pair.force_compat': 'Ignore compatibility warning',
+    'pair.confirm_inst': 'Verify & Install ({lv})',
+    'pair.destroy_pkg': 'Discard Blocked Package',
+    'pair.sig_official': 'Official ECDSA Signed',
+    'pair.sig_self': 'Developer Self-Signed (TOFU)',
+    'pair.sig_unsigned': 'Unsigned Package · Locked to L1 Sandbox by Default',
+    'pair.qr_missing': 'QR library not loaded',
+    'safety.modal_title': 'Settings & Dual Brick-Proof Safety Valves',
+    'safety.modal_sub': '100% Zero Rootfs Patch · Language Settings · Crash Circuit Breaker + USB Physical Recovery',
+    'safety.loading': 'Reading safety valve status...',
+    'safety.load_err': 'Failed to load safety status: ',
+    'safety.load_timeout': 'Timed out loading safety status. Please retry.',
+    'safety.tripped_title': 'Safety Circuit Breaker Tripped',
+    'safety.tripped_default': 'Boot mounts were skipped to protect stock Tesla OS',
+    'safety.autostart_title': 'Auto-Activate PlaidBox on Boot (Reversible RAM Overlay)',
+    'safety.autostart_desc': 'Automatically mounts store & installed apps on boot with a 20-second health confirmation watchdog.',
+    'safety.autostart_on': 'Enabled · Tap to Disable',
+    'safety.autostart_off': 'Disabled · Tap to Enable',
+    'safety.v1_title': 'Safety Valve #1 · Consecutive Crash Breaker',
+    'safety.v1_tripped': 'Tripped',
+    'safety.v1_ok': 'Healthy',
+    'safety.v1_desc': 'Increments at most once per OS boot_id and resets to 0 after 20s healthy uptime. 2 consecutive crashes skip boot mounts.',
+    'safety.v1_reset_btn': 'Reset Counter / Clear Breaker',
+    'safety.v2_title': 'Safety Valve #2 · USB Physical Recovery Switch',
+    'safety.v2_detected': 'Safe-Mode USB Detected',
+    'safety.v2_none': 'No Safe-Mode USB',
+    'safety.v2_desc': 'Create an empty PLAIDBOX_SAFE_MODE file on any USB root to skip mounts, or PLAIDBOX_RESET to clear a tripped breaker without SSH.',
+    'safety.v2_hit': 'Matched: {p}',
+    'safety.diag_title': 'Diagnostics & Auto Error Reporting (Zero VIN / Anonymized)',
+    'safety.diag_desc': 'When enabled, automatically uploads sanitized logs & resource metrics on install/daemon failures for faster fixes.',
+    'safety.diag_on': '● Auto Reporting: ON',
+    'safety.diag_off': 'Auto Reporting: OFF',
+    'safety.diag_now': 'Send Diagnostic Snapshot Now',
+    'safety.hook_title': 'Real-Car Boot Hook Script (Zero SquashFS Patch)',
+    'safety.last_healthy': 'Last healthy check: ',
+    'safety.not_recorded': 'Not yet recorded',
+    'upd.modal_title': 'Store Hot Self-Upgrade · A/B Rollback Watchdog',
+    'upd.cur_ver': 'Current Store Version: ',
+    'upd.daemon_ver': ' (Daemon v{v})',
+    'upd.prev_ver': 'Previous Rollback Slot: ',
+    'upd.guarantees': 'Security: Built-in Official ECDSA P-256 key + --self-test preflight + 5s watchdog auto-rollback (no QtCar restart).',
+    'upd.rolled_back': 'Last upgrade auto-rolled back: {r}',
+    'upd.last_auto': 'Last silent auto-update: v{from} → v{to} ({at})',
+    'upd.auto_title': 'Silent Background Auto-Update',
+    'upd.auto_desc': 'Automatically downloads & hot-upgrades verified official releases when PlaidBox is closed and vehicle is parked (P).',
+    'upd.auto_on': '● Enabled',
+    'upd.auto_off': 'Disabled',
+    'upd.new_found': 'New Official Store Release v{v}',
+    'upd.cta_now': 'Hot-Upgrade to v{v} (~2s)',
+    'upd.up_to_date': 'You are running the latest official release. Tap below to check again.',
+    'upd.check_btn': 'Check Official Updates',
+    'upd.rollback_btn': 'Hot-Rollback to v{v}',
+    'upd.prog_downloading': 'Downloading release, verifying ECDSA P-256 signature & running --self-test...',
+    'upd.prog_waiting': '{msg} Waiting for new daemon to come online...',
+    'upd.prog_aborted': 'Upgrade aborted: {msg}',
+    'upd.prog_timeout': 'Upgrade request timed out. Please check connectivity and retry.',
+    'upd.prog_ok_reload': 'Hot-swap succeeded (v{v})! Reloading UI...',
+    'upd.prog_wait_timeout': 'Timed out waiting for reload. Please reopen PlaidBox.',
+    'upd.prog_rb_start': 'Rolling back to previous slot...',
+    'upd.prog_rb_fail': 'Rollback failed: {msg}',
+    'upd.prog_rb_timeout': 'Rollback request timed out. Please retry.',
+    'fgate.tag1': 'Mandatory Security Update',
+    'fgate.tag2': 'Hardcoded ECDSA P-256 Verified',
+    'fgate.tag3': '5s Auto-Rollback Watchdog',
+    'fgate.default_title': 'Mandatory PlaidBox Store Security Update',
+    'fgate.default_reason': 'A mandatory security update was published by the official repo. Please upgrade to continue.',
+    'fgate.ver_change': 'Version: ',
+    'fgate.cta_default': 'Hot-Upgrade Now (~2s · No Reboot)',
+    'fgate.cta_ver': 'Hot-Upgrade to v{v} (~2s · No Reboot)',
+    'fgate.lock_note': 'App installation is paused until the mandatory store update completes.',
+    'fgate.recheck': 'Re-check Official Repo',
+    'fgate.safety_btn': 'Safety Valves',
+    'toast.bg_upgraded_reload': 'PlaidBox upgraded in background to v{v}, reloading...',
+    'toast.bg_upgraded_done': '✓ Silently upgraded to PlaidBox v{v} in background',
+    'toast.syncing': 'Syncing & verifying all enabled repositories...',
+    'toast.sync_timeout': 'Sync timed out or daemon busy. Please retry.',
+    'toast.reload_timeout': 'UI reload request timed out. Please retry.',
+    'toast.job_cancelled': 'Download cancelled. You can retry anytime.',
+    'toast.force_upd_block': 'Mandatory store update active. Please upgrade PlaidBox first.',
+    'toast.job_started': 'Background download & verification started: {name} v{v}',
+    'toast.job_fail': 'Failed to start download job',
+    'toast.job_timeout': 'Install request timed out. Please retry.',
+    'toast.update_all_start': 'Starting batch updates for all compatible apps...',
+    'toast.rollback_start': 'Rolling back {name} to v{v}...',
+    'toast.removing': 'Uninstalling {name}...',
+    'toast.already_removed': 'App already uninstalled. Refreshing list...',
+    'toast.src_enter_url': 'Please enter a repository index.json URL',
+    'toast.src_adding': 'Host daemon is fetching & verifying repository signature...',
+    'toast.pair_no_lan': 'Port open. Connect vehicle to your phone hotspot to obtain a LAN IP.',
+    'toast.pair_started': '120s phone QR pairing channel opened',
+    'toast.pair_inst_reload': 'Installed {id}! Switched to Installed tab; tap "Reload UI" if launcher icon is not visible yet.',
+    'toast.manual_err_sending': 'Packaging anonymized diagnostic logs...',
+    'toast.gc_running': 'Cleaning package caches & obsolete slots...',
+    'toast.restarting_svc': 'Restarting L4 companion service...',
+    'toast.checking_store_upd': 'Checking official repo for latest PlaidBox store...',
+    'toast.hero_app_missing': 'Featured app {id} not found in enabled repos. Add its source in Sources first.',
+    'toast.theme_synced': 'Theme mode synced to TopBar & Store',
+    'toast.theme_local': 'Theme applied locally (daemon sync timed out)',
+    'toast.lang_local': 'Language applied locally (daemon sync timed out)'
+  }
+};
+
+const APP_I18N_FALLBACK = {
+  'carplay.native': {
+    en: {
+      name: 'PlaidBox Native CarPlay',
+      summary: 'Pure-software offline MFi Apple CarPlay: dedicated 5GHz Car AP (keeps iPhone 5G cellular) & Shared Wi-Fi modes, stock Bluetooth wireless auto-connect + S3 sleep self-heal, glovebox USB plug-and-play, 1920×1200 60fps.'
+    }
+  },
+  'tesla.toolbox': {
+    en: {
+      name: 'Tesla Engineering Toolbox',
+      summary: 'All-in-one Tesla engineering toolkit: unrestricted DataValue read/write, OTA download blocker & safe cache cleanup, persistent toggles, standalone SSH/firewall & Custom Workshop cards via phone QR.'
+    }
+  },
+  'zerotier.one': {
+    en: {
+      name: 'ZeroTier Virtual LAN',
+      summary: 'Direct P2P virtual LAN mesh for Tesla MCU with top-bar live IP capsule, quick toggle & 16-hex Network ID touch keypad, plus S3 deep-sleep auto-recovery.'
+    }
+  },
+  'tailscale.vpn': {
+    en: {
+      name: 'Tailscale Mesh VPN',
+      summary: 'Zero-config WireGuard mesh VPN for remote SSH & home LAN access from your Tesla, with top-bar status capsule and sleep survival.'
+    }
+  },
+  'root.cockpit': {
+    en: {
+      name: 'Root Cockpit',
+      summary: 'Offline web file manager, root terminal, process monitor & persistent storage browser running directly inside Tesla Chromium.'
+    }
+  },
+  'sys.hud': {
+    en: {
+      name: 'Top-Bar System HUD',
+      summary: 'Iconless real-time CPU, memory & temperature micro-capsule rendered directly on Tesla top status bar with native icon collision avoidance.'
+    }
+  }
+};
+
+const SOURCE_I18N_FALLBACK = {
+  'official': { en: 'PlaidBox Official Repo' },
+  'geek-community': { en: 'Geek Community Repo' },
+  'geek-community-v2': { en: 'Geek Community Repo' },
+  'local-archive': { en: 'Local Offline Install' },
+  'local-signed': { en: 'Local Signed Package' }
+};
+
+function resolveSystemLocale() {
+  const langs = (Array.isArray(navigator.languages) && navigator.languages.length)
+    ? navigator.languages
+    : (navigator.language ? [navigator.language] : []);
+  let sawAny = false;
+  for (const raw of langs) {
+    const s = String(raw || '').trim().toLowerCase();
+    if (!s) continue;
+    sawAny = true;
+    if (s.startsWith('zh')) return 'zh-CN';
+    for (const loc of I18N_LOCALES) {
+      if (loc.code === 'auto') continue;
+      const lc = loc.code.toLowerCase();
+      if (s === lc || s.startsWith(lc.split('-')[0] + '-') || s === lc.split('-')[0]) {
+        return loc.code;
+      }
+    }
+  }
+  return sawAny ? 'en' : 'zh-CN';
+}
+
+function resolveEffectiveLocale(pref) {
+  const p = String(pref || 'auto').trim();
+  if (!p || p === 'auto') return resolveSystemLocale();
+  if (I18N_DICT[p]) return p;
+  const low = p.toLowerCase();
+  if (low.startsWith('zh')) return 'zh-CN';
+  for (const loc of I18N_LOCALES) {
+    if (loc.code !== 'auto' && low.startsWith(loc.code.toLowerCase().split('-')[0])) {
+      return loc.code;
+    }
+  }
+  return 'en';
+}
+
+function isEnLocale() {
+  return state.resolvedLang !== 'zh-CN';
+}
+
+function t(key, vars) {
+  const loc = state.resolvedLang || 'zh-CN';
+  let s = (I18N_DICT[loc] && I18N_DICT[loc][key] !== undefined)
+    ? I18N_DICT[loc][key]
+    : ((I18N_DICT['en'] && I18N_DICT['en'][key] !== undefined)
+        ? I18N_DICT['en'][key]
+        : ((I18N_DICT['zh-CN'] && I18N_DICT['zh-CN'][key] !== undefined) ? I18N_DICT['zh-CN'][key] : key));
+  if (vars && typeof vars === 'object') {
+    s = String(s).replace(/\{([a-zA-Z0-9_]+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : ''));
+  }
+  return s;
+}
+
+function appText(app, field) {
+  if (!app) return '';
+  const loc = state.resolvedLang || 'zh-CN';
+  if (app.i18n && app.i18n[loc] && app.i18n[loc][field]) return String(app.i18n[loc][field]);
+  if (loc !== 'zh-CN') {
+    if (app[field + '_en']) return String(app[field + '_en']);
+    const fb = APP_I18N_FALLBACK[app.app_id] && (APP_I18N_FALLBACK[app.app_id][loc] || APP_I18N_FALLBACK[app.app_id].en);
+    if (fb && fb[field]) return fb[field];
+  }
+  return String(app[field] || '');
+}
+
+function sourceNameText(srcOrId, rawName) {
+  const loc = state.resolvedLang || 'zh-CN';
+  if (srcOrId && typeof srcOrId === 'object') {
+    if (srcOrId.i18n && srcOrId.i18n[loc] && srcOrId.i18n[loc].name) return String(srcOrId.i18n[loc].name);
+    if (loc !== 'zh-CN' && SOURCE_I18N_FALLBACK[srcOrId.id] && SOURCE_I18N_FALLBACK[srcOrId.id][loc]) {
+      return SOURCE_I18N_FALLBACK[srcOrId.id][loc];
+    }
+    return String(srcOrId.name || srcOrId.id || '');
+  }
+  if (loc !== 'zh-CN' && SOURCE_I18N_FALLBACK[srcOrId] && SOURCE_I18N_FALLBACK[srcOrId][loc]) {
+    return SOURCE_I18N_FALLBACK[srcOrId][loc];
+  }
+  return String(rawName || srcOrId || '');
+}
+
+function translateBackendMsg(msg) {
+  const raw = String(msg || '');
+  if (!raw || !isEnLocale()) return raw;
+  const exactMap = {
+    '准备下载': 'Queued',
+    '正在下载': 'Downloading',
+    '排队等待安装': 'Queued',
+    '校验与安装': 'Verifying & Installing',
+    '正在校验': 'Verifying',
+    '正在安装': 'Installing',
+    '准备升级': 'Preparing Update',
+    '已取消': 'Cancelled',
+    '下载中断': 'Interrupted',
+    '已暂停': 'Paused',
+    '已重置': 'Reset',
+    '排队超时': 'Queue Timed Out',
+    '本地镜像读取完成': 'Local Package Ready',
+    '完美兼容本车': 'Compatible',
+    '需注意兼容': 'Check Compat',
+    '硬件平台': 'MCU Platform',
+    '车机固件': 'Firmware',
+    '浏览器内核': 'Chromium',
+    '车型与屏幕': 'Vehicle & Screen',
+    'CPU 指令集': 'CPU ISA',
+    '基础库 glibc': 'glibc',
+    '已取消下载任务，可重新点击安装': 'Download cancelled. Tap Install to retry.',
+    '已取消下载任务，可随时重试': 'Download cancelled. Retry anytime.',
+    '开机自动激活与防变砖安全阀设置已保存': 'Boot autostart & safety valve settings saved',
+    '所有已安装应用均已是当前车机最新兼容版本': 'All installed apps are already up to date.',
+    '没有可回退的上一版本': 'No previous version available for rollback'
+  };
+  if (exactMap[raw]) return exactMap[raw];
+  if (raw.includes('已同步')) return raw.replace(/已同步/g, 'Synced ').replace(/个源/g, ' sources');
+  if (raw.includes('已安装应用')) return raw.replace(/^已安装应用\s*/, 'Installed ').replace(/（权限等级\s*([^）]+)）/, ' ($1)').replace(/，点击「刷新车机 UI」即可在启动器打开。/, '. Tap "Reload UI" to show in launcher.');
+  if (raw.includes('已卸载')) return raw.replace(/已卸载/g, 'Uninstalled');
+  if (raw.includes('状态互斥锁等待超时')) return 'State lock busy (/run/appstore/state.lock). Please retry in a moment.';
+  if (raw.includes('无法连接软件源地址')) return raw.replace('无法连接软件源地址（超时或不可达）:', 'Cannot reach source URL (timeout/unreachable):');
+  if (raw.includes('兼容')) return raw.replace('兼容', 'Compatible');
+  return raw;
+}
+
+const _initLangMode = (function(){ try { return localStorage.getItem('plaidbox_lang_mode') || 'auto'; } catch(e) { return 'auto'; } })();
 const state = {
   tab: 'featured',
   sourceFilter: 'all',
@@ -698,6 +1598,9 @@ const state = {
   storage: null,
   gcIncludeRollbacks: false,
   gcIncludeOrphanData: false,
+  langMode: _initLangMode,
+  resolvedLang: resolveEffectiveLocale(_initLangMode),
+  _autoLangSynced: false,
   themeMode: (function(){ try { return localStorage.getItem('plaidbox_theme_mode') || 'auto'; } catch(e) { return 'auto'; } })(),
   errorReportEnabled: false,
   _offlineIncidentQueued: false,
@@ -721,27 +1624,125 @@ const state = {
   vehicleProfile: null
 };
 
-const LEVEL_INFO = {
-  L1: { name: 'L1 断网严格沙箱', short: 'L1 断网沙箱', cls: 'tag-l1', desc: '原厂断网沙箱 + Kafel Seccomp，零宿主机访问，最安全' },
-  L2: { name: 'L2 增强联网/车载桥接', short: 'L2 联网桥接', cls: 'tag-l2', desc: '放开外网/局域网访问 + :9010 车辆 WebSocket 信号' },
-  L3: { name: 'L3 总线/U盘只读 + 顶栏胶囊', short: 'L3 宿主只读', cls: 'tag-l3', desc: '纯 Chromium WebApp + 车辆 DV 总线 & /media U盘读取 + 顶栏 StatusBar API' },
-  L4: { name: 'L4 满血 Root 宿主特权', short: 'L4 满血Root', cls: 'tag-l4', desc: 'UID 0 宿主机执行 + 伴生后台守护进程 + 顶栏胶囊 + 全量总线与存储权限' }
-};
+function getLevelInfo(lv) {
+  const k = ['L1','L2','L3','L4'].includes(lv) ? lv : 'L1';
+  const clsMap = { L1: 'tag-l1', L2: 'tag-l2', L3: 'tag-l3', L4: 'tag-l4' };
+  return {
+    name: t('level.' + k + '.name'),
+    short: t('level.' + k + '.short'),
+    cls: clsMap[k],
+    desc: t('level.' + k + '.desc')
+  };
+}
 
-const CAP_LABELS = {
-  'net.internet': '外网与局域网通信 (chromium / Host Net)',
-  'vehicle.bridge_9010': '原厂 :9010 车辆状态 WebSocket 订阅',
-  'vehicle.dv_read': '宿主机全量 DataValue 车辆信号读取 (get-local-dv)',
-  'fs.usb_media': '外接 U 盘 / 哨兵行车记录仪 (/media) 目录访问',
-  'fs.persistent_rw': '持久化大容量存储 (/opt/games/usr) 读写',
-  'host.root_exec': 'UID 0 宿主机 Root 诊断与自定义后端执行',
-  'host.companion_service': '随商店启停的 L4 后台常驻伴生守护进程',
-  'drive.allow_in_drive': 'D 档行车期间保持前台显示'
-};
+function getCapLabel(cap) {
+  const key = 'cap.' + cap;
+  const v = t(key);
+  return v === key ? t('cap.custom') : v;
+}
+
+function updateLangBtn() {
+  const btn = document.getElementById('langBtn');
+  if (!btn) return;
+  if (state.langMode === 'auto') {
+    btn.textContent = state.resolvedLang === 'zh-CN' ? t('lang.btn_auto_zh') : t('lang.btn_auto_en');
+  } else if (state.resolvedLang === 'zh-CN') {
+    btn.textContent = t('lang.btn_zh');
+  } else {
+    btn.textContent = t('lang.btn_en');
+  }
+}
+
+function applyStaticI18n() {
+  document.documentElement.lang = state.resolvedLang;
+  document.title = t('page.title');
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (k) el.textContent = t(k);
+  });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => {
+    const k = el.getAttribute('data-i18n-title');
+    if (k) el.title = t(k);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+    const k = el.getAttribute('data-i18n-placeholder');
+    if (k) el.placeholder = t(k);
+  });
+  updateLangBtn();
+  updateErrorReportBtn();
+  applyEffectiveTheme();
+}
+
+function renderLangSelectorHtml() {
+  const sysLoc = navigator.language || 'zh-CN';
+  const btns = I18N_LOCALES.map(loc => {
+    const active = state.langMode === loc.code;
+    const label = loc.labelKey ? t(loc.labelKey) : loc.nativeLabel;
+    return `<button class="btn btn-sm ${active ? 'active' : ''}" onclick="setLanguageMode('${esc(loc.code)}')">${esc(label)}</button>`;
+  }).join('');
+  return `
+    <div style="margin-bottom:12px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.04);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div style="min-width:0;flex:1;">
+        <div style="font-size:14px;font-weight:800;">${esc(t('lang.title'))}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">${esc(t('lang.desc'))} <span class="mono">(${esc(t('lang.detected', { sys: sysLoc }))})</span></div>
+      </div>
+      <div class="lang-seg">${btns}</div>
+    </div>`;
+}
+
+async function setLanguageMode(mode, silent = false) {
+  const nextMode = String(mode || 'auto');
+  state.langMode = nextMode;
+  state.resolvedLang = resolveEffectiveLocale(nextMode);
+  try { localStorage.setItem('plaidbox_lang_mode', nextMode); } catch (e) {}
+  applyStaticI18n();
+  if (state.status && state.status.ok) {
+    document.getElementById('daemonTxt').textContent = t('top.mounts', { n: state.status.active_mounts ? state.status.active_mounts.length : 0 });
+    document.getElementById('gearPill').textContent = state.status.park_safe ? t('top.park_safe') : t('top.gear_cur', { g: state.status.gear || '?' });
+  }
+  render();
+  if (state.drawerApp && document.getElementById('drawerBg').classList.contains('open')) renderDrawer();
+  if (document.getElementById('sourcesModal').classList.contains('open')) {
+    renderSourcesModal();
+    if (state._lastPairData) renderPairCard(state._lastPairData);
+  }
+  if (document.getElementById('safetyModal').classList.contains('open') && state.autostart) {
+    renderSafetyModal(state.autostart, '/opt/games/usr/appstore/bin/plaidbox-boot-hook.sh');
+  }
+  if (document.getElementById('updateModal').classList.contains('open')) openUpdateModal();
+  syncForceUpdateGate();
+  try {
+    const res = await apiFetch('/api/v2/prefs/set', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ language: nextMode, resolved_language: state.resolvedLang })
+    });
+    if (res && res.ok) {
+      if (state.status) {
+        state.status.language = res.language || nextMode;
+        state.status.resolved_language = res.resolved_language || state.resolvedLang;
+        if (state.status.ui_theme) {
+          state.status.ui_theme.language = state.status.language;
+          state.status.ui_theme.resolved_language = state.status.resolved_language;
+        }
+      }
+      if (!silent) toast(translateBackendMsg(res.message || ''), 2800);
+    }
+  } catch (e) {
+    if (!silent) toast(t('toast.lang_local'), 3000);
+  }
+}
+
+function cycleLanguageMode() {
+  const order = I18N_LOCALES.map(x => x.code);
+  const idx = order.indexOf(state.langMode);
+  const next = order[(idx + 1) % order.length];
+  setLanguageMode(next, false);
+}
 
 function toast(msg, ms = 3600) {
   const el = document.getElementById('toast');
-  el.textContent = msg;
+  el.textContent = translateBackendMsg(msg);
   el.classList.add('show');
   clearTimeout(el._t);
   el._t = setTimeout(() => el.classList.remove('show'), ms);
@@ -812,11 +1813,11 @@ function updateErrorReportBtn() {
   const btn = document.getElementById('errReportBtn');
   if (!btn) return;
   if (state.errorReportEnabled) {
-    btn.textContent = '● 遇错上报: 开';
+    btn.textContent = t('top.err_report_on');
     btn.style.borderColor = 'rgba(16,185,129,0.55)';
     btn.style.color = '#34d399';
   } else {
-    btn.textContent = '遇错上报: 关';
+    btn.textContent = t('top.err_report_off');
     btn.style.borderColor = '';
     btn.style.color = '';
   }
@@ -918,16 +1919,63 @@ function updateHeaderFromStatus(st) {
   if (st && st.ok) {
     state._failStreak = 0;
     state.wasOnline = true;
+    const prevVer = state.knownStoreVer || (state.status && state.status.version) || '';
     state.status = st;
+    if (st.version) {
+      if (prevVer && prevVer !== st.version && !state._selfUpdBusy) {
+        toast(t('toast.bg_upgraded_reload', { v: st.version }), 2600);
+        setTimeout(() => window.location.reload(), 900);
+      }
+      state.knownStoreVer = st.version;
+    }
     if (st.vehicle_profile) state.vehicleProfile = st.vehicle_profile;
     if (st.autostart) state.autostart = st.autostart;
-    document.getElementById('verChip').textContent = 'v' + (st.version || '2.9.9');
+    document.getElementById('verChip').textContent = 'v' + (st.version || '2.10.0');
     document.getElementById('daemonDot').className = 'dot ok';
-    document.getElementById('daemonTxt').textContent = ':49509 · ' + (st.active_mounts ? st.active_mounts.length : 0) + ' 挂载';
+    document.getElementById('daemonTxt').textContent = t('top.mounts', { n: st.active_mounts ? st.active_mounts.length : 0 });
     if (typeof st.error_report_enabled === 'boolean') {
       state.errorReportEnabled = st.error_report_enabled;
     } else if (st.ui_theme && typeof st.ui_theme.error_report_enabled === 'boolean') {
       state.errorReportEnabled = st.ui_theme.error_report_enabled;
+    }
+    if (typeof st.auto_self_update === 'boolean') {
+      state.autoSelfUpdate = st.auto_self_update;
+    } else if (st.ui_theme && typeof st.ui_theme.auto_self_update === 'boolean') {
+      state.autoSelfUpdate = st.ui_theme.auto_self_update;
+    } else {
+      state.autoSelfUpdate = true;
+    }
+    // Sync language preference from daemon (and push resolved system locale when in auto mode so X11 statusbar matches MCU language)
+    const srvLang = (st.language || (st.ui_theme && st.ui_theme.language)) || '';
+    const srvResolved = (st.resolved_language || (st.ui_theme && st.ui_theme.resolved_language)) || '';
+    if (srvLang) {
+      const nextResolved = resolveEffectiveLocale(srvLang);
+      const changed = (srvLang !== state.langMode || nextResolved !== state.resolvedLang);
+      state.langMode = srvLang;
+      state.resolvedLang = nextResolved;
+      try { localStorage.setItem('plaidbox_lang_mode', srvLang); } catch (e) {}
+      if (changed) {
+        applyStaticI18n();
+        render();
+      }
+      if (srvLang === 'auto' && srvResolved && srvResolved !== nextResolved && !state._autoLangSynced) {
+        state._autoLangSynced = true;
+        apiFetch('/api/v2/prefs/set', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ language: 'auto', resolved_language: nextResolved })
+        }).catch(() => {});
+      }
+    }
+    // One-time subtle toast when a background silent self-update completed while store was closed
+    const lsu = st.last_self_update;
+    if (lsu && lsu.ok === true && lsu.trigger === 'auto' && lsu.to && lsu.to === st.version && lsu.at) {
+      try {
+        if (localStorage.getItem('plaidbox_seen_auto_upd_at') !== String(lsu.at)) {
+          localStorage.setItem('plaidbox_seen_auto_upd_at', String(lsu.at));
+          toast(t('toast.bg_upgraded_done', { v: st.version }), 4500);
+        }
+      } catch (e) {}
     }
     updateErrorReportBtn();
     if (state._offlineIncidentQueued) {
@@ -941,7 +1989,7 @@ function updateHeaderFromStatus(st) {
       profEl.textContent = `${vp.platform_label || vp.platform || 'infoz'} · ${mName} · v${vp.firmware_version || '?'}`;
       profEl.className = 'status-pill mono' + (vp.is_mock ? ' mock' : '');
     }
-    document.getElementById('gearPill').textContent = (st.park_safe ? 'P 驻车安全' : ('当前档位: ' + (st.gear || '?')));
+    document.getElementById('gearPill').textContent = st.park_safe ? t('top.park_safe') : t('top.gear_cur', { g: st.gear || '?' });
     document.getElementById('updDot').className = 'badge-dot' + (st.self_update ? ' show' : '');
     const instUpdDot = document.getElementById('instUpdDot');
     if (instUpdDot) instUpdDot.className = 'badge-dot' + (getUpdatableApps().length > 0 ? ' show' : '');
@@ -962,7 +2010,7 @@ function updateHeaderFromStatus(st) {
     return true;
   }
   state._failStreak = (state._failStreak || 0) + 1;
-  const knownVer = (state.status && state.status.version) || '2.9.9';
+  const knownVer = (state.status && state.status.version) || '2.10.0';
   document.getElementById('verChip').textContent = 'v' + knownVer;
   if (state._failStreak === 2 && state.wasOnline && state.errorReportEnabled) {
     state._offlineIncidentQueued = true;
@@ -970,34 +2018,34 @@ function updateHeaderFromStatus(st) {
   }
   if (state._failStreak >= 2 || !state.wasOnline) {
     document.getElementById('daemonDot').className = 'dot err';
-    document.getElementById('daemonTxt').textContent = '重连中...';
+    document.getElementById('daemonTxt').textContent = t('top.reconnecting');
   }
   return false;
 }
 
 function trustBadge(level) {
-  if (level === 'official') return '<span class="tag tag-official">官方 ECDSA 验签</span>';
-  if (level === 'signed') return '<span class="tag tag-signed">社区 TOFU 验签</span>';
-  if (level === 'self-signed') return '<span class="tag tag-signed">开发者离线签名</span>';
-  if (level === 'local') return '<span class="tag tag-l1">本地离线安装</span>';
-  return '<span class="tag tag-unverified">未签名源</span>';
+  if (level === 'official') return `<span class="tag tag-official">${esc(t('trust.official'))}</span>`;
+  if (level === 'signed') return `<span class="tag tag-signed">${esc(t('trust.signed'))}</span>`;
+  if (level === 'self-signed') return `<span class="tag tag-signed">${esc(t('trust.self_signed'))}</span>`;
+  if (level === 'local') return `<span class="tag tag-l1">${esc(t('trust.local'))}</span>`;
+  return `<span class="tag tag-unverified">${esc(t('trust.unverified'))}</span>`;
 }
 
 function levelBadge(lv) {
-  const info = LEVEL_INFO[lv] || LEVEL_INFO.L1;
-  return `<span class="tag ${info.cls}">${info.short}</span>`;
+  const info = getLevelInfo(lv);
+  return `<span class="tag ${info.cls}">${esc(info.short)}</span>`;
 }
 
 function surfaceBadge(surfs) {
   const s = (Array.isArray(surfs) && surfs.length) ? surfs : ['dock'];
   const hasD = s.includes('dock'), hasSB = s.includes('statusbar'), hasSW = s.includes('switch');
-  if (hasD && hasSB && hasSW) return '<span class="tag tag-surface">全形态 · Dock+顶栏+开关</span>';
-  if (!hasD && hasSB && hasSW) return '<span class="tag tag-surface">顶栏+开关 · 免刷新</span>';
-  if (!hasD && hasSW) return '<span class="tag tag-surface">仅开关 · 免刷新秒装</span>';
-  if (!hasD && hasSB) return '<span class="tag tag-surface">仅顶栏 · 免刷新秒装</span>';
-  if (hasD && hasSW) return '<span class="tag tag-surface">Dock + 开关</span>';
-  if (hasD && hasSB) return '<span class="tag tag-surface">Dock + 顶栏</span>';
-  return '<span class="mini-pill">仅 Dock 应用</span>';
+  if (hasD && hasSB && hasSW) return `<span class="tag tag-surface">${esc(t('surf.all'))}</span>`;
+  if (!hasD && hasSB && hasSW) return `<span class="tag tag-surface">${esc(t('surf.sb_sw'))}</span>`;
+  if (!hasD && hasSW) return `<span class="tag tag-surface">${esc(t('surf.sw_only'))}</span>`;
+  if (!hasD && hasSB) return `<span class="tag tag-surface">${esc(t('surf.sb_only'))}</span>`;
+  if (hasD && hasSW) return `<span class="tag tag-surface">${esc(t('surf.dock_sw'))}</span>`;
+  if (hasD && hasSB) return `<span class="tag tag-surface">${esc(t('surf.dock_sb'))}</span>`;
+  return `<span class="mini-pill">${esc(t('surf.dock_only'))}</span>`;
 }
 
 function applyBootstrapData(b) {
@@ -1074,12 +2122,12 @@ function renderJobBar(j) {
     ? ` (${Math.round((j.downloaded_bytes || 0) / 1024)}/${Math.round(j.total_bytes / 1024)} KB)`
     : '';
   const cancelBtn = (!j.done && j.job_id)
-    ? `<button class="btn btn-sm" style="padding:2px 8px;font-size:11px;margin-left:8px;" onclick="event.stopPropagation();cancelJob('${esc(j.job_id)}','${esc(j.app_id || '')}')">取消</button>`
+    ? `<button class="btn btn-sm" style="padding:2px 8px;font-size:11px;margin-left:8px;" onclick="event.stopPropagation();cancelJob('${esc(j.job_id)}','${esc(j.app_id || '')}')">${esc(t('common.cancel'))}</button>`
     : '';
   return `
     <div class="job-progress-wrap">
       <div class="job-progress-meta">
-        <span>${esc(j.phase_label || '处理中')}${esc(sizeInfo)}</span>
+        <span>${esc(translateBackendMsg(j.phase_label || '处理中'))}${esc(sizeInfo)}</span>
         <span style="display:inline-flex;align-items:center;"><span class="mono mono-cyan">${pct}%${esc(speed)}</span>${cancelBtn}</span>
       </div>
       <div class="job-bar-track"><div class="job-bar-fill ${j.ok === false ? 'err' : ''}" style="width:${pct}%"></div></div>
@@ -1224,9 +2272,9 @@ function applyEffectiveTheme() {
   document.body.classList.toggle('day-mode', isDay);
   const btn = document.getElementById('themeBtn');
   if (btn) {
-    if (state.themeMode === 'auto') btn.textContent = isDay ? '跟随车机 · 日' : '跟随车机 · 夜';
-    else if (state.themeMode === 'day') btn.textContent = '主题：日间';
-    else btn.textContent = '主题：夜间';
+    if (state.themeMode === 'auto') btn.textContent = isDay ? t('top.theme_auto_day') : t('top.theme_auto_night');
+    else if (state.themeMode === 'day') btn.textContent = t('top.theme_day');
+    else btn.textContent = t('top.theme_night');
   }
 }
 
@@ -1322,7 +2370,7 @@ function filteredApps() {
     }
     if (state.search) {
       const q = state.search.toLowerCase();
-      const hay = `${a.app_id} ${a.name} ${a.summary} ${a.source_name}`.toLowerCase();
+      const hay = `${a.app_id} ${a.name} ${a.summary} ${a.source_name} ${appText(a, 'name')} ${appText(a, 'summary')} ${sourceNameText(a.source_id, a.source_name)}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -1333,33 +2381,36 @@ function renderCard(a) {
   const effLv = a.installed ? (a.granted_level || a.permission_level || 'L1') : (a.permission_level || 'L1');
   const surfs = a.surfaces || ['dock'];
   const typeLabel = !surfs.includes('dock')
-    ? (surfs.includes('switch') && !surfs.includes('statusbar') ? '免图标开关' : '免图标顶栏')
-    : (a.type === 'service' ? '后台服务' : '网页应用');
-  const driveLabel = (a.runtime && a.runtime.allow_in_drive) ? '行车可用' : '仅 P 档';
+    ? (surfs.includes('switch') && !surfs.includes('statusbar') ? t('card.type_switch') : t('card.type_sb'))
+    : (a.type === 'service' ? t('card.type_service') : t('card.type_webapp'));
+  const driveLabel = (a.runtime && a.runtime.allow_in_drive) ? t('card.drive_ok') : t('card.park_only');
   const cr = a.compat_report || null;
   const compatTag = cr
-    ? `<span class="tag ${cr.status === 'compatible' ? 'tag-official' : 'tag-unverified'}">${esc(cr.badge || (cr.status === 'compatible' ? '完美兼容本车' : '需注意兼容'))}</span>`
+    ? `<span class="tag ${cr.status === 'compatible' ? 'tag-official' : 'tag-unverified'}">${esc(translateBackendMsg(cr.badge || (cr.status === 'compatible' ? t('card.compat_ok') : t('card.compat_warn'))))}</span>`
     : '';
   const activeJob = getAppJob(a.app_id);
-  let btnHtml = `<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();openDrawer('${esc(a.app_id)}','${esc(a.source_id)}')">获取</button>`;
+  let btnHtml = `<button class="btn btn-primary btn-sm" onclick="event.stopPropagation();openDrawer('${esc(a.app_id)}','${esc(a.source_id)}')">${esc(t('card.btn_get'))}</button>`;
   if (activeJob) {
     btnHtml = `<span class="mono" style="font-size:12px;font-weight:800;color:#60a5fa;">${Math.round(activeJob.percent || 0)}%</span>`;
   } else if (a.hijack_blocked) {
-    btnHtml = `<button class="btn btn-danger btn-sm" onclick="event.stopPropagation();openDrawer('${esc(a.app_id)}','${esc(a.source_id)}')">防劫持拦截</button>`;
+    btnHtml = `<button class="btn btn-danger btn-sm" onclick="event.stopPropagation();openDrawer('${esc(a.app_id)}','${esc(a.source_id)}')">${esc(t('card.btn_hijack'))}</button>`;
   } else if (a.store_upgrade_required) {
-    btnHtml = `<button class="btn btn-amber btn-sm" onclick="event.stopPropagation();openDrawer('${esc(a.app_id)}','${esc(a.source_id)}')">需升商店</button>`;
+    btnHtml = `<button class="btn btn-amber btn-sm" onclick="event.stopPropagation();openDrawer('${esc(a.app_id)}','${esc(a.source_id)}')">${esc(t('card.btn_need_store'))}</button>`;
   } else if (a.installed && a.update_available) {
-    btnHtml = `<button class="btn btn-amber btn-sm" onclick="event.stopPropagation();openDrawer('${esc(a.app_id)}','${esc(a.source_id)}')">更新</button>`;
+    btnHtml = `<button class="btn btn-amber btn-sm" onclick="event.stopPropagation();openDrawer('${esc(a.app_id)}','${esc(a.source_id)}')">${esc(t('card.btn_update'))}</button>`;
   } else if (a.installed) {
-    btnHtml = `<button class="btn btn-sm" onclick="event.stopPropagation();openDrawer('${esc(a.app_id)}','${esc(a.source_id)}')">权限/日志</button>`;
+    btnHtml = `<button class="btn btn-sm" onclick="event.stopPropagation();openDrawer('${esc(a.app_id)}','${esc(a.source_id)}')">${esc(t('card.btn_manage'))}</button>`;
   }
   const verText = (a.installed && a.update_available && a.installed_version)
     ? `v${a.installed_version} → v${a.version}`
     : `v${a.version}`;
   const autoMatchTag = a.auto_pinned_for_compat
-    ? `<span class="tag tag-signed" title="最新 v${esc(a.latest_overall_version || '')} 不兼容当前车机画像，已自动优选兼容版">已按本车匹配 v${esc(a.version)}</span>`
-    : ((a.version_count || 1) > 1 ? `<span class="mini-pill">多版本 (${a.version_count})</span>` : '');
+    ? `<span class="tag tag-signed" title="${esc(t('card.auto_pinned_tip', { v: a.latest_overall_version || '' }))}">${esc(t('card.auto_pinned', { v: a.version }))}</span>`
+    : ((a.version_count || 1) > 1 ? `<span class="mini-pill">${esc(t('card.multi_ver', { n: a.version_count }))}</span>` : '');
   const color = a.color || 'linear-gradient(135deg,#2563eb,#06b6d4)';
+  const dispName = appText(a, 'name');
+  const dispSummary = appText(a, 'summary');
+  const dispSrc = sourceNameText(a.source_id, a.source_name);
   return `
   <div class="app-card" onclick="openDrawer('${esc(a.app_id)}','${esc(a.source_id)}')">
     <div class="card-banner" style="background:${esc(color)}">
@@ -1373,19 +2424,19 @@ function renderCard(a) {
       </div>
     </div>
     <div class="card-body">
-      <h3 class="card-title">${esc(a.name)}</h3>
-      <p class="card-desc">${esc(a.summary)}</p>
+      <h3 class="card-title">${esc(dispName)}</h3>
+      <p class="card-desc">${esc(dispSummary)}</p>
       <div class="card-pills">
         ${levelBadge(effLv)}
         ${surfaceBadge(surfs)}
         ${compatTag}
-        ${a.store_upgrade_required ? `<span class="tag tag-unverified">需商店 v${esc(a.min_store_version)}+</span>` : ''}
+        ${a.store_upgrade_required ? `<span class="tag tag-unverified">${esc(t('card.need_store_ver', { v: a.min_store_version }))}</span>` : ''}
         ${autoMatchTag}
         <span class="mini-pill">${esc(driveLabel)}</span>
       </div>
       ${activeJob ? renderJobBar(activeJob) : ''}
       <div class="card-foot">
-        <span class="src-caption">${esc(a.source_name)}</span>
+        <span class="src-caption">${esc(dispSrc)}</span>
         ${btnHtml}
       </div>
     </div>
@@ -1430,25 +2481,25 @@ function render() {
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <b style="font-size:15px;">${esc(it.title || it.label || it.app_id)}</b>
               <span class="mini-pill mono">${esc(preview)}</span>
-              <span class="tag ${shown ? 'tag-official' : 'tag-l1'}">${shown ? '顶栏显示中' : '已隐私隐藏'}</span>
+              <span class="tag ${shown ? 'tag-official' : 'tag-l1'}">${esc(shown ? t('sw.cap_shown') : t('sw.cap_hidden'))}</span>
             </div>
             <div style="font-size:12px;color:var(--muted);margin-top:5px;">
-              ${shown ? '乘客可见状态：点击右侧开关或顶栏胶囊面板右上角「隐藏胶囊」即可临时隐身（不中断后台服务）' : '已从屏幕顶部隐藏；后台服务正常运行，轻触右侧开关或在顶栏「开关」下拉中心即可一键恢复'}
+              ${esc(shown ? t('sw.cap_shown_desc') : t('sw.cap_hidden_desc'))}
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:10px;">
-            <button class="sw-toggle ${shown ? 'on' : ''}" onclick="toggleCapsuleVisibility('${esc(it.app_id)}','toggle')" title="切换该顶栏胶囊显示/隐藏">
+            <button class="sw-toggle ${shown ? 'on' : ''}" onclick="toggleCapsuleVisibility('${esc(it.app_id)}','toggle')">
               <span class="sw-knob"></span>
             </button>
           </div>
         </div>`;
-    }).join('') : '<div class="glass-card" style="text-align:center;color:var(--muted);padding:20px;font-size:13px;">当前暂无运行中的顶栏状态胶囊</div>';
+    }).join('') : `<div class="glass-card" style="text-align:center;color:var(--muted);padding:20px;font-size:13px;">${esc(t('sw.cap_empty'))}</div>`;
 
     const rowsHtml = sws.length ? sws.map(sw => {
       const baseAppId = sw.parent_app_id || String(sw.app_id || '').split('__')[0];
       const catApp = state.apps.find(x => x.app_id === baseAppId);
       const drawerBtn = catApp
-        ? `<button class="btn btn-sm" onclick="openDrawer('${esc(catApp.app_id)}','${esc(catApp.source_id)}')">权限/日志</button>`
+        ? `<button class="btn btn-sm" onclick="openDrawer('${esc(catApp.app_id)}','${esc(catApp.source_id)}')">${esc(t('card.btn_manage'))}</button>`
         : '';
       return `
         <div class="sw-row ${sw.enabled ? 'active' : ''}">
@@ -1459,21 +2510,21 @@ function render() {
               ${surfaceBadge(sw.surfaces || ['switch'])}
             </div>
             <div class="${sw.enabled ? 'ok-text' : ''}" style="font-size:13px;${sw.enabled ? '' : 'color:var(--muted);'}margin-top:6px;">
-              ${esc(sw.subtitle || (sw.enabled ? '已开启运行中' : '已关闭'))}
+              ${esc(sw.subtitle || (sw.enabled ? t('sw.on_running') : t('common.disabled')))}
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:12px;">
             ${drawerBtn}
-            <button class="sw-toggle ${sw.enabled ? 'on' : ''}" onclick="toggleSwitchFromStore('${esc(sw.app_id)}')" title="点击切换开关">
+            <button class="sw-toggle ${sw.enabled ? 'on' : ''}" onclick="toggleSwitchFromStore('${esc(sw.app_id)}')">
               <span class="sw-knob"></span>
             </button>
           </div>
         </div>`;
-    }).join('') : '<div class="glass-card" style="text-align:center;color:var(--muted);padding:34px;">当前暂未安装带「快捷开关」形态的插件，可从下方一键安装免图标开关组件！</div>';
+    }).join('') : `<div class="glass-card" style="text-align:center;color:var(--muted);padding:34px;">${esc(t('sw.empty'))}</div>`;
 
     const discoverHtml = availSwApps.length ? `
       <div class="section-bar" style="margin-top:22px;">
-        <h2>可安装的开关组件 (${availSwApps.length})</h2>
+        <h2>${esc(t('sw.discover', { n: availSwApps.length }))}</h2>
       </div>
       <div class="app-grid">${availSwApps.map(renderCard).join('')}</div>` : '';
 
@@ -1481,20 +2532,20 @@ function render() {
       <div class="glass-card hero-card" style="min-height:140px;margin-bottom:18px;">
         <div>
           <div class="hero-tags">
-            <span class="tag tag-official">顶栏快捷控制中心同步 · ${activeCnt}/${sws.length} 已开启</span>
-            <span class="tag tag-surface">顶栏胶囊显隐 · ${sbItems.length - hiddenCnt}/${sbItems.length} 显示中</span>
+            <span class="tag tag-official">${esc(t('sw.hero_sync', { a: activeCnt, t: sws.length }))}</span>
+            <span class="tag tag-surface">${esc(t('sw.hero_cap', { v: sbItems.length - hiddenCnt, t: sbItems.length }))}</span>
           </div>
-          <h2 class="hero-title">PlaidBox 快捷开关台 & 顶栏隐私显隐</h2>
-          <p class="hero-desc" style="margin-bottom:0;">支持按单胶囊或一键隐身隐藏顶栏 ZeroTier IP / CPU 胶囊（后台服务持续运行不断网），亦可在顶栏胶囊弹窗右上角点击「隐藏胶囊」或在「开关」控制中心随时恢复。</p>
+          <h2 class="hero-title">${esc(t('sw.hero_title'))}</h2>
+          <p class="hero-desc" style="margin-bottom:0;">${esc(t('sw.hero_desc'))}</p>
         </div>
       </div>
       <div class="section-bar">
-        <h2>顶栏状态胶囊与隐私显隐 (${sbItems.length - hiddenCnt}/${sbItems.length} 显示)</h2>
-        ${sbItems.length ? `<button class="btn ${allHidden ? 'btn-green' : 'btn-amber'} btn-sm" onclick="toggleHideAllCapsules(${!allHidden})">${allHidden ? '恢复全部胶囊显示' : '一键隐私隐藏全部胶囊'}</button>` : ''}
+        <h2>${esc(t('sw.cap_sec', { v: sbItems.length - hiddenCnt, t: sbItems.length }))}</h2>
+        ${sbItems.length ? `<button class="btn ${allHidden ? 'btn-green' : 'btn-amber'} btn-sm" onclick="toggleHideAllCapsules(${!allHidden})">${esc(allHidden ? t('sw.show_all') : t('sw.hide_all'))}</button>` : ''}
       </div>
       <div class="sw-list" style="margin-bottom:22px;">${capRowsHtml}</div>
       <div class="section-bar">
-        <h2>快捷开关组件 (${activeCnt}/${sws.length} 已开启)</h2>
+        <h2>${esc(t('sw.sec', { a: activeCnt, t: sws.length }))}</h2>
       </div>
       <div class="sw-list">${rowsHtml}</div>
       ${discoverHtml}`;
@@ -1510,56 +2561,53 @@ function render() {
         <div class="glass-card hero-card">
           <div>
             <div class="hero-tags">
-              <span class="tag tag-l4">纯 Chromium WebApp 生态 (L1~L4)</span>
-              <span class="tag tag-official">顶栏 StatusBar API · ${sbRunning ? '运行中' : '未启动'}</span>
-              <span class="tag">100% 零根分区补丁</span>
+              <span class="tag tag-l4">${esc(t('dev.tag_eco'))}</span>
+              <span class="tag tag-official">${esc(t('dev.tag_sb', { st: sbRunning ? t('dev.sb_on') : t('dev.sb_off') }))}</span>
+              <span class="tag">${esc(t('dev.tag_zp'))}</span>
             </div>
-            <h2 class="hero-title">开发者满血权限 & 顶栏 StatusBar SDK</h2>
-            <p class="hero-desc">v2.2 彻底退役原生 X11 槽位包，仅保留 2 条可逆 WebApp 内存挂载。应用通过 Chromium UI + L4 Root 伴生服务 + 顶部系统状态栏胶囊 API（plaidbox-statusbar）实现原生级体验，天然跨 AMD Ryzen / Intel Atom 平台。</p>
+            <h2 class="hero-title">${esc(t('dev.hero_title'))}</h2>
+            <p class="hero-desc">${esc(t('dev.hero_desc'))}</p>
           </div>
           <div class="hero-foot">
-            <span class="mono" style="font-size:12px;color:#93c5fd;">活跃 L4 伴生服务: ${runningSvcs.length ? esc(runningSvcs.join(', ')) : '无'} · 顶栏守护: ${sbRunning ? 'ON' : 'OFF'}</span>
-            <button class="btn btn-primary btn-sm" onclick="openSourcesModal()">添加自定义软件源</button>
+            <span class="mono" style="font-size:12px;color:#93c5fd;">${esc(t('dev.active_svcs', { svcs: runningSvcs.length ? runningSvcs.join(', ') : t('common.none'), sb: sbRunning ? 'ON' : 'OFF' }))}</span>
+            <button class="btn btn-primary btn-sm" onclick="openSourcesModal()">${esc(t('dev.add_src'))}</button>
           </div>
         </div>
         <div class="glass-card">
-          <h3 style="margin:0 0 8px;font-size:15px;">开源软件源多车型/固件兼容模拟台</h3>
+          <h3 style="margin:0 0 8px;font-size:15px;">${esc(t('dev.sim_title'))}</h3>
           <div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px;">
-            当前画像：<b class="mono" style="color:var(--text);">${esc(vp.platform_label || vp.platform || 'infoz')}</b> ·
-            固件 <b class="mono">v${esc(vp.firmware_version || '?')}</b> ·
+            ${esc(t('dev.sim_profile'))}<b class="mono" style="color:var(--text);">${esc(vp.platform_label || vp.platform || 'infoz')}</b> ·
+            ${esc(t('dev.sim_fw'))} <b class="mono">v${esc(vp.firmware_version || '?')}</b> ·
             Chromium <b class="mono">${esc(vp.chromium_major || '?')}</b> ·
             glibc <b class="mono">${esc(vp.glibc_version || '?')}</b> ·
-            屏幕 <b class="mono">${esc(vp.screen_orientation || 'landscape')}</b>
-            ${vp.is_mock ? '<span class="tag tag-unverified" style="margin-left:6px;">模拟中</span>' : '<span class="tag tag-official" style="margin-left:6px;">实车探测</span>'}
+            ${esc(t('dev.sim_screen'))} <b class="mono">${esc(vp.screen_orientation || 'landscape')}</b>
+            ${vp.is_mock ? `<span class="tag tag-unverified" style="margin-left:6px;">${esc(t('dev.sim_mock_tag'))}</span>` : `<span class="tag tag-official" style="margin-left:6px;">${esc(t('dev.sim_real_tag'))}</span>`}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-            <button class="btn btn-amber btn-sm" onclick="mockIntelProfile()">模拟老款 Intel 车机 (ice · 竖屏 Model S · v2023.44)</button>
-            <button class="btn btn-sm" onclick="resetVehicleProfile()">恢复本车真实画像</button>
+            <button class="btn btn-amber btn-sm" onclick="mockIntelProfile()">${esc(t('dev.sim_btn_intel'))}</button>
+            <button class="btn btn-sm" onclick="resetVehicleProfile()">${esc(t('dev.sim_btn_reset'))}</button>
           </div>
           <div style="display:flex;flex-direction:column;gap:6px;font-size:12px;">
-            <div>${levelBadge('L1')} 原厂断网沙箱 + Kafel Seccomp，零宿主机访问</div>
-            <div>${levelBadge('L2')} 放行外网/局域网 + :9010 车辆 WebSocket 信号</div>
-            <div>${levelBadge('L3')} 车辆 DV 总线 & /media U盘读取 + 顶栏 StatusBar API</div>
-            <div>${levelBadge('L4')} <b>UID 0 满血 Root 伴生服务</b>（如 ZeroTier）+ 顶栏交互快捷面板</div>
+            <div>${levelBadge('L1')} ${esc(getLevelInfo('L1').desc)}</div>
+            <div>${levelBadge('L2')} ${esc(getLevelInfo('L2').desc)}</div>
+            <div>${levelBadge('L3')} ${esc(getLevelInfo('L3').desc)}</div>
+            <div>${levelBadge('L4')} ${esc(getLevelInfo('L4').desc)}</div>
           </div>
         </div>
       </div>
       <div class="glass-card">
-        <h3 style="margin:0 0 10px;font-size:15px;">纯 Chromium 开源软件源工具链 & 顶栏 StatusBar API（宿主电脑 / 应用内）</h3>
-        <pre class="code-block mono"># 1. 创建任意形态组合组件（支持 dock / statusbar / switch 自由组合，无 dock 则零 HTML 免刷新秒装！）
-./2026/sdk/tesla_app_sdk.py init-webapp mydev.sw  -o ./ws --surfaces switch --level L4              # 仅开关（不占启动器）
-./2026/sdk/tesla_app_sdk.py init-webapp mydev.hud -o ./ws --surfaces statusbar --level L4           # 仅顶栏胶囊
-./2026/sdk/tesla_app_sdk.py init-webapp mydev.all -o ./ws --surfaces dock,statusbar,switch --level L4  # 全形态
+        <h3 style="margin:0 0 10px;font-size:15px;">${esc(t('dev.sdk_title'))}</h3>
+        <pre class="code-block mono"># 1. Init any surface combination (dock / statusbar / switch)
+./2026/sdk/tesla_app_sdk.py init-webapp mydev.sw  -o ./ws --surfaces switch --level L4
+./2026/sdk/tesla_app_sdk.py init-webapp mydev.hud -o ./ws --surfaces statusbar --level L4
+./2026/sdk/tesla_app_sdk.py init-webapp mydev.all -o ./ws --surfaces dock,statusbar,switch --level L4
 
-# 2. 打包为 .tpkg.tar.gz（自动校验形态、跨平台 AVX2 安全检测）
+# 2. Pack .tpkg.tar.gz & build signed repository
 ./2026/sdk/tesla_app_sdk.py pack ./ws/mydev.sw -o ./pkgs
+./2026/sdk/tesla_app_sdk.py repo-build ./pkgs -o ./public-repo --repo-id my-tap --repo-name "My Repo" --base-url "https://my.site/repo" --sign-key ./my-keys/myrepo.key
 
-# 3. 构建签名源并生成「开源软件源跨平台/跨版本兼容性审计报告」
-./2026/sdk/tesla_app_sdk.py repo-build ./pkgs -o ./public-repo --repo-id my-tap --repo-name "自建源" --base-url "https://my.site/repo" --sign-key ./my-keys/myrepo.key
-./2026/sdk/tesla_app_sdk.py repo-report ./public-repo/index.json -o ./REPO_COMPATIBILITY_REPORT_CN.md
-
-// 4. 在应用内推送可自定义样式顶栏状态胶囊（支持原车位置箭头自动避让与中文矢量字体）
-await window.TeslaAppStoreBridge.setStatusBar({ label: "家里内网", detail: "10.147.17.21", theme: "frameless", dot: "green", online: true });</pre>
+// 3. Push custom top-bar status capsule from WebApp
+await window.TeslaAppStoreBridge.setStatusBar({ label: "Home LAN", detail: "10.147.17.21", theme: "frameless", dot: "green", online: true });</pre>
       </div>`;
     return;
   }
@@ -1576,46 +2624,50 @@ await window.TeslaAppStoreBridge.setStatusBar({ label: "家里内网", detail: "
   let topHtml = '';
   if (state.tab === 'featured') {
     const heroGrad = (activeBanner && activeBanner.gradient) ? activeBanner.gradient : '';
-    const customBadges = (activeBanner && Array.isArray(activeBanner.badges) && activeBanner.badges.length)
-      ? activeBanner.badges.map((t, idx) => `<span class="tag ${idx === 0 ? 'tag-official' : ''}">${esc(t)}</span>`).join('')
-      : `${heroApp ? trustBadge(heroApp.trust_level) : '<span class="tag tag-official">官方精选源</span>'}${heroApp ? levelBadge(heroApp.permission_level || 'L1') : ''}<span class="tag">零补丁可逆运行</span>`;
-    const heroTitle = (activeBanner && activeBanner.title) || (heroApp ? heroApp.name : 'PlaidBox · Tesla INFOZ 应用商店 v2.7');
-    const heroDesc = (activeBanner && activeBanner.subtitle) || (heroApp ? heroApp.summary : '支持官方 ECDSA 验签源与自定义第三方源，提供 L1~L4 四级权限引擎与手机扫码局域网添源。');
-    const heroCtaLabel = (activeBanner && activeBanner.cta_text)
-      || (heroApp ? (heroApp.installed ? '管理权限与详情' : '审阅权限并安装') : '检查商店更新');
+    const customBadges = (!isEnLocale() && activeBanner && Array.isArray(activeBanner.badges) && activeBanner.badges.length)
+      ? activeBanner.badges.map((t0, idx) => `<span class="tag ${idx === 0 ? 'tag-official' : ''}">${esc(t0)}</span>`).join('')
+      : `${heroApp ? trustBadge(heroApp.trust_level) : `<span class="tag tag-official">${esc(t('hero.official_tag'))}</span>`}${heroApp ? levelBadge(heroApp.permission_level || 'L1') : ''}<span class="tag">${esc(t('hero.zero_patch'))}</span>`;
+    const heroTitle = (heroApp && isEnLocale())
+      ? appText(heroApp, 'name')
+      : ((activeBanner && activeBanner.title) || (heroApp ? appText(heroApp, 'name') : t('hero.default_title')));
+    const heroDesc = (heroApp && isEnLocale())
+      ? appText(heroApp, 'summary')
+      : ((activeBanner && activeBanner.subtitle) || (heroApp ? appText(heroApp, 'summary') : t('hero.default_desc')));
+    const heroCtaLabel = (!isEnLocale() && activeBanner && activeBanner.cta_text)
+      || (heroApp ? (heroApp.installed ? t('hero.cta_manage') : t('hero.cta_install')) : t('hero.cta_update'));
     const heroBtn = `<button class="btn btn-primary" onclick="onHeroCta(${state.heroIdx})">${esc(heroCtaLabel)}</button>`;
     const heroIconHtml = heroApp
       ? `<div class="hero-app-icon" style="background:${esc(heroApp.color || '#2563eb')}"><img src="${esc(heroApp.local_icon)}" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='block'"><span style="display:none">${esc(heroApp.glyph || 'PB')}</span></div>`
       : '';
     const heroCarouselNav = heroBanners.length > 1
       ? `<div class="hero-nav">
-           <button class="hero-arr" onclick="stepHero(-1)" title="上一张">‹</button>
+           <button class="hero-arr" onclick="stepHero(-1)">‹</button>
            ${heroBanners.map((_, i) => `<button class="hero-dot ${i === state.heroIdx ? 'active' : ''}" onclick="jumpHero(${i})"></button>`).join('')}
-           <button class="hero-arr" onclick="stepHero(1)" title="下一张">›</button>
+           <button class="hero-arr" onclick="stepHero(1)">›</button>
          </div>`
-      : `<span class="mono" style="font-size:11px;color:#93c5fd;">${heroApp && heroApp.pubkey_sha256 ? ('指纹 ' + heroApp.pubkey_sha256.slice(0,10) + '...' + heroApp.pubkey_sha256.slice(-4)) : '官方 ECDSA 签名推送'}</span>`;
+      : `<span class="mono" style="font-size:11px;color:#93c5fd;">${esc(heroApp && heroApp.pubkey_sha256 ? (t('hero.fp_prefix') + heroApp.pubkey_sha256.slice(0,10) + '...' + heroApp.pubkey_sha256.slice(-4)) : t('hero.ecdsa_push'))}</span>`;
 
     const localAppsCnt = state.apps.filter(a => a.is_local_only || a.source_id === 'local-archive' || a.source_id === 'local-signed').length;
     const srcRows = [
       `<div class="source-row ${state.sourceFilter === 'all' ? 'active' : ''}" onclick="setSourceFilter('all')">
-        <div style="display:flex;align-items:center;gap:8px;"><span class="s-dot" style="background:#3b82f6"></span><b style="font-size:13px;">全部已启用源</b></div>
-        <span style="font-size:12px;color:var(--muted);">${state.apps.length} 款</span>
+        <div style="display:flex;align-items:center;gap:8px;"><span class="s-dot" style="background:#3b82f6"></span><b style="font-size:13px;">${esc(t('matrix.all_sources'))}</b></div>
+        <span style="font-size:12px;color:var(--muted);">${esc(t('matrix.count', { n: state.apps.length }))}</span>
       </div>`
     ].concat(state.sources.map(s => `
       <div class="source-row ${state.sourceFilter === s.id ? 'active' : ''}" onclick="setSourceFilter('${esc(s.id)}')">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
           <span class="s-dot ${esc(s.trust_level)}"></span>
-          <span style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(s.name)}</span>
+          <span style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(sourceNameText(s))}</span>
         </div>
-        <span style="font-size:12px;color:var(--muted);white-space:nowrap;">${s.package_count || 0} 款 · ${s.trust_level === 'unverified' ? '!' : '✓'}</span>
+        <span style="font-size:12px;color:var(--muted);white-space:nowrap;">${esc(t('matrix.count', { n: s.package_count || 0 }))} · ${s.trust_level === 'unverified' ? '!' : '✓'}</span>
       </div>
     `)).concat(localAppsCnt > 0 ? [`
       <div class="source-row ${state.sourceFilter === '__local__' ? 'active' : ''}" onclick="setSourceFilter('__local__')">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;">
           <span class="s-dot" style="background:#14b8a6"></span>
-          <span style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">本地扫码离线安装</span>
+          <span style="font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(t('matrix.local_only'))}</span>
         </div>
-        <span style="font-size:12px;color:var(--muted);white-space:nowrap;">${localAppsCnt} 款 · 本地</span>
+        <span style="font-size:12px;color:var(--muted);white-space:nowrap;">${esc(t('matrix.local_tag', { n: localAppsCnt }))}</span>
       </div>
     `] : []).join('');
 
@@ -1626,7 +2678,7 @@ await window.TeslaAppStoreBridge.setStatusBar({ label: "家里内网", detail: "
             <div style="min-width:0;flex:1;">
               <div class="hero-tags">
                 ${customBadges}
-                ${state.hero ? '<span class="tag">服务端精选推送</span>' : ''}
+                ${state.hero ? `<span class="tag">${esc(t('hero.server_push'))}</span>` : ''}
               </div>
               <h2 class="hero-title">${esc(heroTitle)}</h2>
               <p class="hero-desc">${esc(heroDesc)}</p>
@@ -1636,7 +2688,7 @@ await window.TeslaAppStoreBridge.setStatusBar({ label: "家里内网", detail: "
           <div class="hero-foot">
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
               ${heroBtn}
-              <button class="btn" onclick="openSourcesModal()">+ 扫码添加第三方源</button>
+              <button class="btn" onclick="openSourcesModal()">${esc(t('hero.add_qr'))}</button>
             </div>
             ${heroCarouselNav}
           </div>
@@ -1644,10 +2696,10 @@ await window.TeslaAppStoreBridge.setStatusBar({ label: "家里内网", detail: "
         <div class="glass-card">
           <div class="matrix-head">
             <div>
-              <h3>多软件源矩阵</h3>
-              <div style="font-size:11px;color:var(--muted);margin-top:2px;">点击按源筛选 · 已启用 Source-Pinning 防劫持</div>
+              <h3>${esc(t('matrix.title'))}</h3>
+              <div style="font-size:11px;color:var(--muted);margin-top:2px;">${esc(t('matrix.sub'))}</div>
             </div>
-            <button class="btn btn-primary btn-sm" onclick="openSourcesModal()">+ 管理源</button>
+            <button class="btn btn-primary btn-sm" onclick="openSourcesModal()">${esc(t('matrix.manage'))}</button>
           </div>
           ${srcRows}
         </div>
@@ -1662,39 +2714,39 @@ await window.TeslaAppStoreBridge.setStatusBar({ label: "家里内网", detail: "
         <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
           <div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <h3 style="margin:0;font-size:16px;font-weight:800;">持久化存储与缓存治理 (/opt/games)</h3>
-              <span class="tag tag-official">保护原厂数据 · 仅清理 PlaidBox 缓存</span>
+              <h3 style="margin:0;font-size:16px;font-weight:800;">${esc(t('storage.title'))}</h3>
+              <span class="tag tag-official">${esc(t('storage.tag'))}</span>
             </div>
-            <div style="font-size:12px;color:var(--muted);margin-top:4px;">自动裁剪过期安装包缓存，支持一键清理历史商店版本与已卸载应用遗留数据（保留当前与上一版 A/B 热回滚镜像）</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:4px;">${esc(t('storage.desc'))}</div>
           </div>
-          <button class="btn btn-primary btn-sm" onclick="runStorageGC()">一键清理缓存与旧版</button>
+          <button class="btn btn-primary btn-sm" onclick="runStorageGC()">${esc(t('storage.gc_btn'))}</button>
         </div>
         <div class="storage-grid">
           <div class="storage-metric">
-            <div style="font-size:11px;color:var(--muted);">/opt/games 可用空间</div>
-            <div class="mono" style="font-size:17px;font-weight:900;margin-top:4px;">${esc(sg.free_mb)} MB <span style="font-size:11px;font-weight:600;color:var(--muted);">(${esc(sg.used_percent)}% 已用)</span></div>
+            <div style="font-size:11px;color:var(--muted);">${esc(t('storage.free'))}</div>
+            <div class="mono" style="font-size:17px;font-weight:900;margin-top:4px;">${esc(sg.free_mb)} MB <span style="font-size:11px;font-weight:600;color:var(--muted);">${esc(t('storage.used_pct', { p: sg.used_percent }))}</span></div>
           </div>
           <div class="storage-metric">
-            <div style="font-size:11px;color:var(--muted);">安装包与旧版本缓存</div>
+            <div style="font-size:11px;color:var(--muted);">${esc(t('storage.reclaimable'))}</div>
             <div class="mono mono-accent" style="font-size:17px;font-weight:900;margin-top:4px;">${esc(fmtSizeKB(sg.safe_reclaimable_kb))}</div>
           </div>
           <div class="storage-metric">
-            <div style="font-size:11px;color:var(--muted);">应用 N-1 回滚快照</div>
+            <div style="font-size:11px;color:var(--muted);">${esc(t('storage.rollbacks'))}</div>
             <div class="mono" style="font-size:17px;font-weight:900;margin-top:4px;">${esc(fmtSizeKB(sg.rollbacks_kb))}</div>
           </div>
           <div class="storage-metric">
-            <div style="font-size:11px;color:var(--muted);">已卸载应用遗留数据 (${orphanCnt})</div>
+            <div style="font-size:11px;color:var(--muted);">${esc(t('storage.orphans', { n: orphanCnt }))}</div>
             <div class="mono ${sg.orphan_data_kb > 0 ? 'warn-text' : ''}" style="font-size:17px;font-weight:900;margin-top:4px;">${esc(fmtSizeKB(sg.orphan_data_kb))}</div>
           </div>
         </div>
         <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--muted);">
           <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
             <input type="checkbox" ${state.gcIncludeRollbacks ? 'checked' : ''} onchange="state.gcIncludeRollbacks=this.checked">
-            同时清空全部应用 N-1 回滚快照 (${esc(fmtSizeKB(sg.rollbacks_kb))})
+            ${esc(t('storage.opt_rollbacks', { sz: fmtSizeKB(sg.rollbacks_kb) }))}
           </label>
           <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;">
             <input type="checkbox" ${state.gcIncludeOrphanData ? 'checked' : ''} onchange="state.gcIncludeOrphanData=this.checked">
-            同时清除已卸载应用遗留数据 (${esc(fmtSizeKB(sg.orphan_data_kb))})
+            ${esc(t('storage.opt_orphans', { sz: fmtSizeKB(sg.orphan_data_kb) }))}
           </label>
         </div>
       </div>`;
@@ -1702,22 +2754,22 @@ await window.TeslaAppStoreBridge.setStatusBar({ label: "家里内网", detail: "
 
   const updatables = getUpdatableApps();
   const updAllBtn = updatables.length > 0
-    ? `<button class="btn btn-amber btn-sm" onclick="doUpdateAll()">一键全部更新 (${updatables.length})</button>`
+    ? `<button class="btn btn-amber btn-sm" onclick="doUpdateAll()">${esc(t('section.update_all', { n: updatables.length }))}</button>`
     : '';
   const titleTxt = state.tab === 'installed'
-    ? `已安装应用 (${apps.length})`
-    : (state.sourceFilter === 'all' ? `应用目录 (${apps.length})` : `源筛选结果 (${apps.length})`);
+    ? t('section.installed', { n: apps.length })
+    : (state.sourceFilter === 'all' ? t('section.catalog', { n: apps.length }) : t('section.filtered', { n: apps.length }));
 
   stage.innerHTML = topHtml + `
     <div class="section-bar">
       <h2>${esc(titleTxt)}</h2>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         ${updAllBtn}
-        <input class="search-input" placeholder="搜索应用名、ID 或软件源..." value="${esc(state.search)}" oninput="state.search=this.value;render()">
+        <input class="search-input" placeholder="${esc(t('section.search_ph'))}" value="${esc(state.search)}" oninput="state.search=this.value;render()">
       </div>
     </div>
     <div class="app-grid">
-      ${apps.length ? apps.map(renderCard).join('') : '<div class="glass-card" style="grid-column:1/-1;text-align:center;color:var(--muted);padding:40px;">暂无匹配应用，点击左侧「源库」添加更多第三方软件源</div>'}
+      ${apps.length ? apps.map(renderCard).join('') : `<div class="glass-card" style="grid-column:1/-1;text-align:center;color:var(--muted);padding:40px;">${esc(t('section.empty'))}</div>`}
     </div>`;
 }
 
@@ -1838,11 +2890,11 @@ function renderDrawer() {
   const activeJob = getAppJob(a.app_id);
   const reqCaps = a.permissions || [];
   const capHtml = reqCaps.length
-    ? reqCaps.map(c => `<div style="font-size:12px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border);margin-bottom:6px;"><b class="mono mono-accent">${esc(c)}</b><div style="color:var(--muted);margin-top:2px;">${esc(CAP_LABELS[c] || '自定义扩展能力')}</div></div>`).join('')
-    : '<div style="font-size:12px;color:var(--muted);">无需特殊扩展权限（纯离线断网沙箱）</div>';
+    ? reqCaps.map(c => `<div style="font-size:12px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,0.04);border:1px solid var(--border);margin-bottom:6px;"><b class="mono mono-accent">${esc(c)}</b><div style="color:var(--muted);margin-top:2px;">${esc(getCapLabel(c))}</div></div>`).join('')
+    : `<div style="font-size:12px;color:var(--muted);">${esc(t('drawer.no_caps'))}</div>`;
 
   const permGrid = ['L1','L2','L3','L4'].map(lv => {
-    const info = LEVEL_INFO[lv];
+    const info = getLevelInfo(lv);
     const sel = state.drawerLevel === lv ? ' selected' : '';
     return `<button class="perm-opt ${lv === 'L4' ? 'l4' : ''}${sel}" onclick="pickDrawerLevel('${lv}')">
       <div class="pt">${esc(info.name)}</div>
@@ -1853,35 +2905,35 @@ function renderDrawer() {
   let diagHtml = '';
   if (a.installed) {
     const d = state.drawerDiag;
-    const sizeTxt = d ? fmtSizeKB(d.data_size_kb) : '读取中...';
+    const sizeTxt = d ? fmtSizeKB(d.data_size_kb) : t('common.loading');
     const hasSvc = d ? Boolean(d.has_service) : reqCaps.includes('host.companion_service');
     const svcBadge = hasSvc
       ? (d && d.service_running
-          ? `<span class="tag tag-official">伴生服务运行中 · PID ${esc(d.service_pid)}</span>`
-          : `<span class="tag tag-unverified">伴生服务未运行</span>`)
+          ? `<span class="tag tag-official">${esc(t('drawer.svc_running', { pid: d.service_pid }))}</span>`
+          : `<span class="tag tag-unverified">${esc(t('drawer.svc_stopped'))}</span>`)
       : '';
     const hbLine = (d && d.service_heartbeat)
-      ? `<div class="mono mono-cyan" style="font-size:11px;">心跳: ${esc(JSON.stringify(d.service_heartbeat).slice(0, 120))}</div>`
+      ? `<div class="mono mono-cyan" style="font-size:11px;">${esc(t('drawer.heartbeat', { hb: JSON.stringify(d.service_heartbeat).slice(0, 120) }))}</div>`
       : '';
     const dataPathLine = (d && d.data_dir)
-      ? `<div class="mono" style="font-size:11px;color:var(--muted);word-break:break-all;">数据目录: ${esc(d.data_dir)}</div>`
+      ? `<div class="mono" style="font-size:11px;color:var(--muted);word-break:break-all;">${esc(t('drawer.data_dir', { dir: d.data_dir }))}</div>`
       : '';
     diagHtml = `
       <div class="diag-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <span style="font-size:13px;font-weight:800;">运行诊断、日志与数据管理</span>
-          <span class="mini-pill mono">数据占用: ${esc(sizeTxt)}</span>
+          <span style="font-size:13px;font-weight:800;">${esc(t('drawer.diag_title'))}</span>
+          <span class="mini-pill mono">${esc(t('drawer.data_size', { sz: sizeTxt }))}</span>
         </div>
         ${dataPathLine}
         ${svcBadge ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">${svcBadge}</div>` : ''}
         ${hbLine}
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-sm" onclick="loadDrawerDiagnostics('${esc(a.app_id)}', true)">${state.drawerLogsOpen ? '刷新日志' : '查看运行日志'}</button>
-          ${state.drawerLogsOpen ? `<button class="btn btn-sm" onclick="clearAppLogs('${esc(a.app_id)}')">清空日志</button>` : ''}
-          ${hasSvc ? `<button class="btn btn-amber btn-sm" onclick="restartAppService('${esc(a.app_id)}')">重启伴生服务</button>` : ''}
-          <button class="btn btn-danger btn-sm" onclick="clearAppData('${esc(a.app_id)}')">一键清理应用数据</button>
+          <button class="btn btn-sm" onclick="loadDrawerDiagnostics('${esc(a.app_id)}', true)">${esc(state.drawerLogsOpen ? t('drawer.refresh_logs') : t('drawer.view_logs'))}</button>
+          ${state.drawerLogsOpen ? `<button class="btn btn-sm" onclick="clearAppLogs('${esc(a.app_id)}')">${esc(t('drawer.clear_logs'))}</button>` : ''}
+          ${hasSvc ? `<button class="btn btn-amber btn-sm" onclick="restartAppService('${esc(a.app_id)}')">${esc(t('drawer.restart_svc'))}</button>` : ''}
+          <button class="btn btn-danger btn-sm" onclick="clearAppData('${esc(a.app_id)}')">${esc(t('drawer.clear_data'))}</button>
         </div>
-        ${state.drawerLogsOpen ? `<pre class="log-viewer mono">${esc(d ? (d.logs || '(暂无日志)') : '正在拉取应用日志...')}</pre>` : ''}
+        ${state.drawerLogsOpen ? `<pre class="log-viewer mono">${esc(d ? (d.logs || t('drawer.no_logs')) : t('drawer.loading_logs'))}</pre>` : ''}
       </div>`;
   }
 
@@ -1895,36 +2947,35 @@ function renderDrawer() {
   const compatHtml = cr ? `
     <div class="compat-box ${compatWarn ? 'warn' : ''}">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-        <span style="font-size:13px;font-weight:800;">本车软硬件兼容性核对报告 (v${esc(selVer)})</span>
-        <span class="tag ${compatWarn ? 'tag-unverified' : 'tag-official'}">${esc(cr.badge || (compatWarn ? '需注意兼容' : '完美兼容本车'))}</span>
+        <span style="font-size:13px;font-weight:800;">${esc(t('drawer.compat_title', { v: selVer }))}</span>
+        <span class="tag ${compatWarn ? 'tag-unverified' : 'tag-official'}">${esc(translateBackendMsg(cr.badge || (compatWarn ? t('card.compat_warn') : t('card.compat_ok'))))}</span>
       </div>
       ${(cr.checks || []).map(ch => `
         <div class="compat-row">
-          <span style="color:var(--muted);">${esc(ch.item)}</span>
-          <span class="${ch.ok ? 'compat-ok' : 'compat-bad'}">${ch.ok ? '✓' : '⚠'} ${esc(ch.detail)}</span>
+          <span style="color:var(--muted);">${esc(translateBackendMsg(ch.item))}</span>
+          <span class="${ch.ok ? 'compat-ok' : 'compat-bad'}">${ch.ok ? '✓' : '⚠'} ${esc(translateBackendMsg(ch.detail))}</span>
         </div>`).join('')}
     </div>` : '';
 
   const showSwitchBtn = a.installed && !a.is_local_only && selVer !== a.installed_version;
-  const isUpgradeAction = a.installed && (selVer === a.version ? a.update_available : selVer !== a.installed_version);
   const changelogBox = (a.installed && a.update_available)
     ? `<div class="changelog-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;">
-          <b>发现新版本 · v${esc(a.installed_version)} → v${esc(a.version)}</b>
-          <span class="tag tag-signed">数据与令牌无损保留</span>
+          <b>${esc(t('drawer.new_ver', { old: a.installed_version, ver: a.version }))}</b>
+          <span class="tag tag-signed">${esc(t('drawer.data_kept'))}</span>
         </div>
-        <div>${esc(a.changelog || '包含性能与稳定性优化')}</div>
+        <div>${esc(a.changelog || t('drawer.default_changelog'))}</div>
       </div>`
     : (a.auto_pinned_for_compat
       ? `<div class="changelog-box">
-          <b>已按本车软硬件画像自动优选 v${esc(a.version)}</b>
-          <div style="margin-top:3px;color:var(--muted);">源内最新 v${esc(a.latest_overall_version)} 不兼容当前车机画像，已自动为您匹配兼容的最高版本。</div>
+          <b>${esc(t('drawer.auto_pinned_title', { v: a.version }))}</b>
+          <div style="margin-top:3px;color:var(--muted);">${esc(t('drawer.auto_pinned_desc', { latest: a.latest_overall_version }))}</div>
         </div>`
       : '');
 
   const multiVerHtml = availVers.length > 1 ? `
     <div>
-      <div style="font-size:13px;font-weight:800;margin-bottom:8px;">源内多版本列表（已按本车画像自动优选）</div>
+      <div style="font-size:13px;font-weight:800;margin-bottom:8px;">${esc(t('drawer.ver_list_title'))}</div>
       <div class="ver-list">
         ${availVers.map(v => {
           const isSel = v.version === selVer;
@@ -1935,12 +2986,12 @@ function renderDrawer() {
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
               <span class="mono" style="font-weight:800;font-size:13px;">v${esc(v.version)}</span>
               <div style="display:flex;gap:5px;flex-wrap:wrap;">
-                ${isCur ? '<span class="tag tag-official">当前已装</span>' : ''}
-                ${isRec ? '<span class="tag tag-signed">本车优选</span>' : ''}
-                <span class="tag ${vWarn ? 'tag-unverified' : 'tag-official'}">${esc((v.compat_report && v.compat_report.badge) || (vWarn ? '不兼容' : '兼容本车'))}</span>
+                ${isCur ? `<span class="tag tag-official">${esc(t('drawer.cur_installed'))}</span>` : ''}
+                ${isRec ? `<span class="tag tag-signed">${esc(t('drawer.recommended'))}</span>` : ''}
+                <span class="tag ${vWarn ? 'tag-unverified' : 'tag-official'}">${esc(translateBackendMsg((v.compat_report && v.compat_report.badge) || (vWarn ? t('drawer.compat_short_bad') : t('drawer.compat_short_ok'))))}</span>
               </div>
             </div>
-            <div style="font-size:11px;color:var(--muted);line-height:1.45;">${esc(v.changelog || '常规发布')}</div>
+            <div style="font-size:11px;color:var(--muted);line-height:1.45;">${esc(v.changelog || t('drawer.regular_release'))}</div>
           </button>`;
         }).join('')}
       </div>
@@ -1948,66 +2999,64 @@ function renderDrawer() {
 
   const needStoreUpd = Boolean(selVerObj.store_upgrade_required || (selVer === a.version && a.store_upgrade_required));
   const minStoreVer = selVerObj.min_store_version || a.min_store_version || '';
-  const curStoreVer = (state.status && state.status.version) || '2.8.0';
+  const curStoreVer = (state.status && state.status.version) || '2.10.0';
   const storeReqBox = needStoreUpd
     ? `<div class="store-req-box">
-         <b>需先升级 PlaidBox 应用商店</b><br>
-         版本 <span class="mono">v${esc(selVer)}</span> 依赖 <b>PlaidBox >= v${esc(minStoreVer)}</b> 的新版车机接口（当前商店为 <span class="mono">v${esc(curStoreVer)}</span>），为防止运行崩溃已自动阻止直接安装。
+         <b>${esc(t('drawer.need_store_title'))}</b><br>
+         ${esc(t('drawer.need_store_body', { v: selVer, min: minStoreVer, cur: curStoreVer }))}
        </div>`
     : '';
 
   const isRemThis = state._removingApp === a.app_id;
-  const remBtnHtml = `<button class="btn btn-danger" ${isRemThis ? 'disabled' : ''} onclick="doRemove()">${isRemThis ? '卸载中...' : '卸载'}</button>`;
+  const remBtnHtml = `<button class="btn btn-danger" ${isRemThis ? 'disabled' : ''} onclick="doRemove()">${esc(isRemThis ? t('drawer.removing') : t('drawer.remove'))}</button>`;
   let actions = '';
   if (activeJob) {
     actions = renderJobBar(activeJob);
   } else if (a.hijack_blocked) {
     actions = `<div style="padding:12px;border-radius:14px;background:rgba(239,68,68,0.18);border:1px solid rgba(248,113,113,0.45);font-size:12px;line-height:1.5;">
-      <b>Source-Pinning 防劫持已拦截</b><br>应用 ID <span class="mono">${esc(a.app_id)}</span> 归属于官方源或已钉扎来源，拒绝从第三方源覆盖安装或升级。
+      <b>${esc(t('drawer.hijack_title'))}</b><br>${esc(t('drawer.hijack_body', { id: a.app_id }))}
     </div>`;
   } else if (needStoreUpd && (!a.installed || showSwitchBtn)) {
     actions = `
       ${storeReqBox}
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-amber" style="flex:1;justify-content:center;padding:13px;font-size:15px;" onclick="closeDrawer();guideStoreUpgrade()">立即升级 PlaidBox 商店（需 v${esc(minStoreVer)}+）</button>
+        <button class="btn btn-amber" style="flex:1;justify-content:center;padding:13px;font-size:15px;" onclick="closeDrawer();guideStoreUpgrade()">${esc(t('drawer.btn_upgrade_store', { min: minStoreVer }))}</button>
         ${a.installed ? remBtnHtml : ''}
       </div>`;
   } else if (a.installed) {
     const forceBox = (compatWarn && showSwitchBtn)
-      ? `<label class="compat-force-label"><input type="checkbox" ${state.forceCompat ? 'checked' : ''} onchange="state.forceCompat=this.checked;renderDrawer()">我已知晓风险，忽略兼容建议强制安装 v${esc(selVer)}</label>`
+      ? `<label class="compat-force-label"><input type="checkbox" ${state.forceCompat ? 'checked' : ''} onchange="state.forceCompat=this.checked;renderDrawer()">${esc(t('drawer.force_install_chk', { v: selVer }))}</label>`
       : '';
-    const updBtnLabel = (selVer === a.version && a.update_available) ? `升级至 v${esc(selVer)}` : `切换至 v${esc(selVer)}`;
+    const updBtnLabel = (selVer === a.version && a.update_available) ? t('drawer.upgrade_to', { v: selVer }) : t('drawer.switch_to', { v: selVer });
     const dSizeTxt = state.drawerDiag ? fmtSizeKB(state.drawerDiag.data_size_kb) : '';
     actions = `
       ${forceBox}
       <label class="wipe-opt-label">
         <input type="checkbox" ${state.wipeDataOnRemove ? 'checked' : ''} onchange="state.wipeDataOnRemove=this.checked">
-        <span>卸载时同时清除应用数据、插件配置与日志${dSizeTxt ? (' (' + esc(dSizeTxt) + ')') : ''}</span>
+        <span>${esc(t('drawer.wipe_data_chk', { sz: dSizeTxt ? (' (' + dSizeTxt + ')') : '' }))}</span>
       </label>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-primary" style="flex:1;justify-content:center;" onclick="applyInstalledPerm()">保存权限 (${state.drawerLevel})</button>
-        ${showSwitchBtn ? `<button class="btn btn-amber" onclick="doInstall('${esc(selVer)}')">${updBtnLabel}</button>` : ''}
-        ${a.rollback_version ? `<button class="btn" onclick="doRollback()">回退至 v${esc(a.rollback_version)}</button>` : ''}
+        <button class="btn btn-primary" style="flex:1;justify-content:center;" onclick="applyInstalledPerm()">${esc(t('drawer.save_perm', { lv: state.drawerLevel }))}</button>
+        ${showSwitchBtn ? `<button class="btn btn-amber" onclick="doInstall('${esc(selVer)}')">${esc(updBtnLabel)}</button>` : ''}
+        ${a.rollback_version ? `<button class="btn" onclick="doRollback()">${esc(t('drawer.rollback_to', { v: a.rollback_version }))}</button>` : ''}
         ${remBtnHtml}
       </div>`;
   } else {
     const forceBox = compatWarn
-      ? `<label class="compat-force-label"><input type="checkbox" ${state.forceCompat ? 'checked' : ''} onchange="state.forceCompat=this.checked;renderDrawer()">我已知晓风险，忽略兼容建议强制尝试安装</label>`
+      ? `<label class="compat-force-label"><input type="checkbox" ${state.forceCompat ? 'checked' : ''} onchange="state.forceCompat=this.checked;renderDrawer()">${esc(t('drawer.force_try_chk'))}</label>`
       : '';
-    actions = `${forceBox}<button class="btn ${compatWarn && !state.forceCompat ? 'btn-amber' : 'btn-primary'}" style="width:100%;justify-content:center;padding:13px;font-size:15px;" onclick="doInstall('${esc(selVer)}')">${compatWarn && !state.forceCompat ? '存在兼容告警（需勾选上方确认）' : `确认授权 (${state.drawerLevel}) 并安装 v${esc(selVer)}`}</button>`;
+    actions = `${forceBox}<button class="btn ${compatWarn && !state.forceCompat ? 'btn-amber' : 'btn-primary'}" style="width:100%;justify-content:center;padding:13px;font-size:15px;" onclick="doInstall('${esc(selVer)}')">${esc(compatWarn && !state.forceCompat ? t('drawer.compat_warn_btn') : t('drawer.install_btn', { lv: state.drawerLevel, v: selVer }))}</button>`;
   }
 
   const surfs = a.surfaces || ['dock'];
   const hasDock = surfs.includes('dock');
-    const launchHint = a.installed
+  const launchHint = a.installed
     ? `<div style="padding:11px 13px;border-radius:13px;background:rgba(59,130,246,0.12);border:1px solid rgba(96,165,250,0.42);font-size:12px;line-height:1.55;">
-        <b>使用入口提示：</b>${!hasDock
-          ? '本组件为<b>免图标形态</b>（不占启动器格子，安装/卸载免刷新车机 UI）：' + (surfs.includes('switch') ? '请点击屏幕最上方状态栏的 <b>「开关」控制中心</b> 或左侧 <b>「开关台」</b> 直接启停。' : '已直接在屏幕最上方状态栏显示实时微胶囊，轻触胶囊可切换样式。')
+        <b>${esc(t('drawer.hint_prefix'))}</b>${esc(!hasDock
+          ? (surfs.includes('switch') ? t('drawer.hint_no_dock_sw') : t('drawer.hint_no_dock_sb'))
           : (a.app_id === 'zerotier.one'
-            ? '全形态已激活：顶栏点击 <b>ZT 胶囊</b> 可快捷开关或改 16 位网络 ID；顶栏 <b>「开关」</b> 与左侧 <b>「开关台」</b> 均可同步开关；底部 <b>「...」→ ZeroTier</b> 可自定义顶栏样式。'
-            : (a.is_local_only
-              ? '本地扫码离线安装应用：若刚安装完未在底部 <b>「...」应用启动器</b> 看到图标，请点击顶栏 <b>「刷新车机 UI」</b>；可随时在此调整 L1~L4 权限、查看日志或一键卸载。'
-              : '本抽屉用于管理权限与查看日志；请点击屏幕底部 <b>「...」应用启动器</b> 中的应用图标打开使用。'))}
+            ? t('drawer.hint_zt')
+            : (a.is_local_only ? t('drawer.hint_local') : t('drawer.hint_dock'))))}
       </div>`
     : '';
 
@@ -2019,35 +3068,35 @@ function renderDrawer() {
           <span style="display:none">${esc(a.glyph || 'AP')}</span>
         </div>
         <div>
-          <h2 style="margin:0;font-size:18px;">${esc(a.name)}</h2>
+          <h2 style="margin:0;font-size:18px;">${esc(appText(a, 'name'))}</h2>
           <div class="mono" style="font-size:12px;color:var(--muted);">${esc(a.app_id)} · v${esc(a.version)} · ${Math.max(1, Math.round((a.size_bytes||0)/1024))} KB</div>
         </div>
       </div>
-      <button class="btn btn-sm" onclick="closeDrawer()">关闭</button>
+      <button class="btn btn-sm" onclick="closeDrawer()">${esc(t('common.close'))}</button>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;">
       ${trustBadge(a.trust_level)}
       ${levelBadge(a.permission_level || 'L1')}
       ${surfaceBadge(surfs)}
-      <span class="mini-pill">来源：${esc(a.source_name)}</span>
+      <span class="mini-pill">${esc(t('drawer.source_label', { name: sourceNameText(a.source_id, a.source_name) }))}</span>
     </div>
-    <p style="margin:0;font-size:13px;color:var(--muted);line-height:1.6;">${esc(a.summary)}</p>
+    <p style="margin:0;font-size:13px;color:var(--muted);line-height:1.6;">${esc(appText(a, 'summary'))}</p>
     ${changelogBox}
     ${launchHint}
     ${compatHtml}
     ${multiVerHtml}
     ${diagHtml}
     <div style="padding:12px;border-radius:14px;background:rgba(255,255,255,0.03);border:1px solid var(--border);font-size:12px;line-height:1.6;">
-      <div><b>包校验 SHA-256</b>：<span class="mono">${esc((selVerObj.sha256 || a.sha256 || '').slice(0,20))}...</span></div>
-      <div><b>源公钥指纹</b>：<span class="mono">${a.pubkey_sha256 ? esc(a.pubkey_sha256.slice(0,20) + '...') : '无签名（仅允许默认 L1，需手动授权提权）'}</span></div>
-      <div><b>版本更新说明 (v${esc(selVer)})</b>：${esc(selVerObj.changelog || a.changelog || '常规发布')}</div>
+      <div><b>${esc(t('drawer.pkg_sha'))}</b>：<span class="mono">${esc((selVerObj.sha256 || a.sha256 || '').slice(0,20))}...</span></div>
+      <div><b>${esc(t('drawer.pub_fp'))}</b>：<span class="mono">${a.pubkey_sha256 ? esc(a.pubkey_sha256.slice(0,20) + '...') : esc(t('drawer.unsigned_fp'))}</span></div>
+      <div><b>${esc(t('drawer.ver_notes', { v: selVer }))}</b>：${esc(selVerObj.changelog || a.changelog || t('drawer.regular_release'))}</div>
     </div>
     <div>
-      <div style="font-size:13px;font-weight:800;margin-bottom:8px;">开发者声明的能力清单</div>
+      <div style="font-size:13px;font-weight:800;margin-bottom:8px;">${esc(t('drawer.caps_title'))}</div>
       ${capHtml}
     </div>
     <div>
-      <div style="font-size:13px;font-weight:800;margin-bottom:8px;">车主最终授权等级（可覆盖开发者请求）</div>
+      <div style="font-size:13px;font-weight:800;margin-bottom:8px;">${esc(t('drawer.perm_title'))}</div>
       <div class="perm-grid">${permGrid}</div>
     </div>
     <div style="margin-top:auto;padding-top:10px;">${actions}</div>`;
@@ -2306,18 +3355,18 @@ function renderSourcesModal() {
     <div style="padding:12px 14px;border-radius:15px;border:1px solid var(--border);background:rgba(255,255,255,0.03);margin-bottom:10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-          <b>${esc(s.name)}</b>
+          <b>${esc(sourceNameText(s))}</b>
           ${trustBadge(s.trust_level)}
         </div>
         <div style="display:flex;gap:6px;">
-          ${s.id !== 'official' ? `<button class="btn btn-sm" onclick="toggleSource('${esc(s.id)}',${!s.enabled})">${s.enabled ? '停用' : '启用'}</button>` : '<span class="mini-pill">核心源</span>'}
-          ${s.id !== 'official' ? `<button class="btn btn-danger btn-sm" onclick="removeSource('${esc(s.id)}')">移除</button>` : ''}
+          ${s.id !== 'official' ? `<button class="btn btn-sm" onclick="toggleSource('${esc(s.id)}',${!s.enabled})">${esc(s.enabled ? t('src.disable') : t('src.enable'))}</button>` : `<span class="mini-pill">${esc(t('src.core_tag'))}</span>`}
+          ${s.id !== 'official' ? `<button class="btn btn-danger btn-sm" onclick="removeSource('${esc(s.id)}')">${esc(t('src.remove'))}</button>` : ''}
         </div>
       </div>
       <div class="mono mono-accent" style="font-size:11px;margin-top:6px;word-break:break-all;">${esc(s.url)}</div>
       <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px;">
-        <span class="mono">${s.pinned_pubkey_sha256 ? ('SHA256:' + s.pinned_pubkey_sha256.slice(0,14) + '...') : '无公钥签名'}</span>
-        <span>${esc(s.last_status || '')}</span>
+        <span class="mono">${s.pinned_pubkey_sha256 ? ('SHA256:' + s.pinned_pubkey_sha256.slice(0,14) + '...') : esc(t('src.no_pubkey'))}</span>
+        <span>${esc(translateBackendMsg(s.last_status || ''))}</span>
       </div>
     </div>
   `).join('');
@@ -2381,7 +3430,7 @@ function makeQrSvg(text) {
     qr.make();
     return qr.createSvgTag(4, 3).replace('<svg ', '<svg style="width:172px;height:172px;display:block;border-radius:8px;" shape-rendering="crispEdges" ');
   }
-  return '<span style="color:#ef4444;font-size:12px;">二维码组件未加载</span>';
+  return `<span style="color:#ef4444;font-size:12px;">${esc(t('pair.qr_missing'))}</span>`;
 }
 
 function selectPairIp(ip) {
@@ -2403,9 +3452,9 @@ function renderPairCard(st) {
     if (chipsEl) chipsEl.innerHTML = '';
     if (qrEl.querySelector('svg') || qrEl.dataset.state === 'nolan') {
       qrEl.dataset.state = '';
-      qrEl.innerHTML = '<span style="color:#64748b;font-size:12px;">配对端口已自动关闭</span>';
+      qrEl.innerHTML = `<span style="color:#64748b;font-size:12px;">${esc(t('pair.port_auto_closed'))}</span>`;
       urlEl.textContent = '';
-      cdEl.textContent = '平时配对端口完全关闭';
+      cdEl.textContent = t('pair.port_closed');
     }
     return;
   }
@@ -2414,16 +3463,16 @@ function renderPairCard(st) {
   if (st.no_lan || (!st.url && cands.length === 0)) {
     state._lastPairQrUrl = '';
     qrEl.dataset.state = 'nolan';
-    qrEl.innerHTML = '<div style="color:#b45309;font-size:12px;line-height:1.55;padding:10px;text-align:center;">未检测到车机 Wi-Fi / 热点或组网 IP<br><span style="color:#64748b;font-size:11px;">（已自动过滤车内网关 192.168.90.x）</span><br>请将车机连接手机热点，二维码将自动出现</div>';
+    qrEl.innerHTML = `<div style="color:#b45309;font-size:12px;line-height:1.55;padding:10px;text-align:center;">${t('pair.no_lan_html')}</div>`;
     if (chipsEl) chipsEl.innerHTML = '';
     urlEl.textContent = '';
-    cdEl.textContent = '端口 :' + (st.port || 49510) + ' 已就绪 · 等待车机连入 Wi-Fi / 热点（剩余 ' + st.expires_in + ' 秒）';
+    cdEl.textContent = t('pair.wait_lan', { port: st.port || 49510, sec: st.expires_in });
     return;
   }
 
   let active = cands.find(c => c.ip === state.pairSelectedIp) || cands[0] || {
     ip: st.lan_ip || '',
-    label: '局域网',
+    label: 'LAN',
     url: st.url
   };
   if (active && active.ip) state.pairSelectedIp = active.ip;
@@ -2445,8 +3494,8 @@ function renderPairCard(st) {
     }
   }
   urlEl.textContent = active.url || '';
-  const bip = st.bound_ip ? (' · 已锁定提交手机 IP ' + st.bound_ip) : (st.seen_ip ? (' · 已扫码预览 ' + st.seen_ip) : ' · 等待手机扫码');
-  cdEl.textContent = '一次性令牌有效 · 剩余 ' + st.expires_in + ' 秒' + bip;
+  const bip = st.bound_ip ? t('pair.bound_ip', { ip: st.bound_ip }) : (st.seen_ip ? t('pair.seen_ip', { ip: st.seen_ip }) : t('pair.wait_scan'));
+  cdEl.textContent = t('pair.token_cd', { sec: st.expires_in, extra: bip });
 }
 
 async function startPair() {
@@ -2472,11 +3521,11 @@ async function stopPair() {
   state._lastPairQrUrl = '';
   state._lastPairData = null;
   document.getElementById('qrSvgBox').dataset.state = '';
-  document.getElementById('qrSvgBox').innerHTML = '<span style="color:#64748b;font-size:12px;">配对端口已安全关闭</span>';
+  document.getElementById('qrSvgBox').innerHTML = `<span style="color:#64748b;font-size:12px;">${esc(t('pair.port_safe_closed'))}</span>`;
   const chipsEl = document.getElementById('pairIpChips');
   if (chipsEl) chipsEl.innerHTML = '';
   document.getElementById('pairUrlTxt').textContent = '';
-  document.getElementById('pairCountdown').textContent = '平时配对端口完全关闭';
+  document.getElementById('pairCountdown').textContent = t('pair.port_closed');
 }
 
 async function pollPairStatus() {
@@ -2488,20 +3537,20 @@ async function pollPairStatus() {
       const p = st.pending;
       pb.style.display = 'block';
       const sasBadge = p.sas_code
-        ? `<span class="mono sas-badge">核验码 ${esc(p.sas_code)}</span>`
+        ? `<span class="mono sas-badge">${esc(t('pair.sas', { code: p.sas_code }))}</span>`
         : '';
-      const ipTag = p.client_ip ? `<span class="mini-pill mono">来源手机 ${esc(p.client_ip)}</span>` : '';
+      const ipTag = p.client_ip ? `<span class="mini-pill mono">${esc(t('pair.from_ip', { ip: p.client_ip }))}</span>` : '';
       if (p.type === 'source') {
         pb.style.background = 'rgba(16,185,129,0.14)';
         pb.style.borderColor = 'rgba(52,211,153,0.45)';
         pb.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <b style="font-size:14px;">收到第三方源投送</b>${sasBadge}${ipTag}
+              <b style="font-size:14px;">${esc(t('pair.recv_src'))}</b>${sasBadge}${ipTag}
             </div>
             <div style="display:flex;gap:8px;">
-              <button class="btn btn-green btn-sm" onclick="confirmPair('accept')">核验一致 · 确认订阅</button>
-              <button class="btn btn-danger btn-sm" onclick="confirmPair('reject')">忽略</button>
+              <button class="btn btn-green btn-sm" onclick="confirmPair('accept')">${esc(t('pair.confirm_sub'))}</button>
+              <button class="btn btn-danger btn-sm" onclick="confirmPair('reject')">${esc(t('common.ignore'))}</button>
             </div>
           </div>
           <div class="mono mono-accent" style="font-size:12px;word-break:break-all;">${esc(p.url)}</div>
@@ -2509,10 +3558,10 @@ async function pollPairStatus() {
       } else {
         const blk = Boolean(p.hijack_blocked);
         const stMap = {
-          official: '<span class="tag tag-official">官方 ECDSA 离线签名</span>',
-          signed: `<span class="tag tag-signed">${esc(p.matched_source_name || '已钉扎源签名')}</span>`,
-          'self-signed': '<span class="tag tag-signed">开发者自签名 (TOFU 钉扎)</span>',
-          unsigned: '<span class="tag tag-unverified">未签名离线包 · 默认锁死 L1 断网沙箱</span>'
+          official: `<span class="tag tag-official">${esc(t('pair.sig_official'))}</span>`,
+          signed: `<span class="tag tag-signed">${esc(p.matched_source_name || t('trust.signed'))}</span>`,
+          'self-signed': `<span class="tag tag-signed">${esc(t('pair.sig_self'))}</span>`,
+          unsigned: `<span class="tag tag-unverified">${esc(t('pair.sig_unsigned'))}</span>`
         };
         const sigTag = stMap[p.sig_trust] || stMap.unsigned;
         const cWarn = p.compat_report && p.compat_report.status !== 'compatible';
@@ -2526,19 +3575,19 @@ async function pollPairStatus() {
         pb.style.borderColor = blk ? 'rgba(248,113,113,0.55)' : 'rgba(52,211,153,0.45)';
         const permPick = !blk ? `
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;">
-            <span style="color:var(--muted);">授予权限：</span>
+            <span style="color:var(--muted);">${esc(t('pair.grant_perm'))}</span>
             ${['L1','L2','L3','L4'].map(lv => `<button class="btn btn-sm ${state.pairPermLevel===lv?'btn-primary':''}" onclick="state.pairPermLevel='${lv}';pollPairStatus()">${lv}</button>`).join('')}
-            ${cWarn ? `<label class="warn-text" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" ${state.pairForceCompat?'checked':''} onchange="state.pairForceCompat=this.checked">忽略兼容告警强制安装</label>` : ''}
-          </div>` : `<div class="danger-text" style="font-size:12.5px;font-weight:700;">⛔ ${esc(p.block_reason || '防劫持规则已拦截')}</div>`;
+            ${cWarn ? `<label class="warn-text" style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" ${state.pairForceCompat?'checked':''} onchange="state.pairForceCompat=this.checked">${esc(t('pair.force_compat'))}</label>` : ''}
+          </div>` : `<div class="danger-text" style="font-size:12.5px;font-weight:700;">⛔ ${esc(translateBackendMsg(p.block_reason || t('drawer.hijack_title')))}</div>`;
         pb.innerHTML = `<div style="display:flex;flex-direction:column;gap:9px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-              <b style="font-size:14px;">离线包：${esc(p.name || p.filename)} (${esc(p.app_id || '')} v${esc(p.version || '?')})</b>
+              <b style="font-size:14px;">${esc(t('pair.recv_pkg', { name: p.name || p.filename, id: p.app_id || '', ver: p.version || '?' }))}</b>
               ${sasBadge}${sigTag}${ipTag}
             </div>
             <div style="display:flex;gap:8px;">
-              ${!blk ? `<button class="btn btn-green btn-sm" onclick="confirmPair('accept')">核验一致 · 安装 (${esc(state.pairPermLevel)})</button>` : ''}
-              <button class="btn btn-danger btn-sm" onclick="confirmPair('reject')">${blk ? '销毁拦截包' : '忽略'}</button>
+              ${!blk ? `<button class="btn btn-green btn-sm" onclick="confirmPair('accept')">${esc(t('pair.confirm_inst', { lv: state.pairPermLevel }))}</button>` : ''}
+              <button class="btn btn-danger btn-sm" onclick="confirmPair('reject')">${esc(blk ? t('pair.destroy_pkg') : t('common.ignore'))}</button>
             </div>
           </div>
           ${permPick}
@@ -2592,17 +3641,17 @@ async function confirmPair(action) {
 /* --- Boot Autostart & Dual Brick-Proof Safety Valve Modal --- */
 async function openSafetyModal() {
   document.getElementById('safetyModal').classList.add('open');
-  document.getElementById('safetyBody').innerHTML = '<div style="color:var(--muted);font-size:13px;">正在读取安全阀实时状态...</div>';
+  document.getElementById('safetyBody').innerHTML = `<div style="color:var(--muted);font-size:13px;">${esc(t('safety.loading'))}</div>`;
   try {
     const res = await apiFetch('/api/v2/autostart');
     if (!res.ok) {
-      document.getElementById('safetyBody').innerHTML = '<div style="color:#fca5a5;">无法读取安全阀状态：' + esc(res.message || '') + '</div>';
+      document.getElementById('safetyBody').innerHTML = `<div style="color:#fca5a5;">${esc(t('safety.load_err'))}${esc(translateBackendMsg(res.message || ''))}</div>`;
       return;
     }
     state.autostart = res.autostart;
     renderSafetyModal(res.autostart, res.boot_hook_path || '/opt/games/usr/appstore/bin/plaidbox-boot-hook.sh');
   } catch (e) {
-    document.getElementById('safetyBody').innerHTML = '<div style="color:#fca5a5;">读取安全阀状态超时，请稍候重试</div>';
+    document.getElementById('safetyBody').innerHTML = `<div style="color:#fca5a5;">${esc(t('safety.load_timeout'))}</div>`;
   }
 }
 
@@ -2616,48 +3665,49 @@ function renderSafetyModal(as, hookPath) {
   const cnt = Number(as.crash_count || 0);
   const maxC = Number(as.max_crashes || 2);
   document.getElementById('safetyBody').innerHTML = `
+    ${renderLangSelectorHtml()}
     ${tripped ? `<div style="padding:12px 14px;border-radius:14px;background:rgba(239,68,68,0.18);border:1px solid rgba(248,113,113,0.5);font-size:13px;line-height:1.6;margin-bottom:12px;">
-      <b>安全阀已触发熔断保护</b><br>${esc(as.trip_reason || '已跳过开机挂载以保护原厂车机')}
+      <b>${esc(t('safety.tripped_title'))}</b><br>${esc(as.trip_reason || t('safety.tripped_default'))}
     </div>` : ''}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px;border-radius:16px;background:rgba(255,255,255,0.04);border:1px solid var(--border);">
       <div>
-        <div style="font-size:15px;font-weight:800;">开机自动激活 PlaidBox（RAM 可逆挂载）</div>
-        <div style="font-size:12px;color:var(--muted);margin-top:3px;">开启后每次车机重启将自动挂载商店与已安装应用，并启动 20 秒健康自检看门狗</div>
+        <div style="font-size:15px;font-weight:800;">${esc(t('safety.autostart_title'))}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:3px;">${esc(t('safety.autostart_desc'))}</div>
       </div>
-      <button class="btn ${as.enabled ? 'btn-green' : ''}" onclick="toggleAutostart(${!as.enabled})">${as.enabled ? '已开启 · 点击停用' : '已停用 · 点击开启'}</button>
+      <button class="btn ${as.enabled ? 'btn-green' : ''}" onclick="toggleAutostart(${!as.enabled})">${esc(as.enabled ? t('safety.autostart_on') : t('safety.autostart_off'))}</button>
     </div>
     <div class="safety-stat-grid">
       <div class="safety-stat">
-        <div style="font-size:12px;color:var(--muted);">安全阀 #1 · 连续崩溃自动熔断</div>
-        <div style="font-size:20px;font-weight:900;margin:6px 0;" class="mono">${cnt} / ${maxC} ${cnt >= maxC ? '<span class="tag tag-l4">已熔断</span>' : '<span class="tag tag-official">正常</span>'}</div>
-        <div style="font-size:11px;color:var(--muted);line-height:1.5;">挂载前计数 +1 并落盘 sync；车机 UI 与守护进程稳定运行 20 秒后自动清零。连续 2 次异常立即自动熔断跳过挂载。</div>
+        <div style="font-size:12px;color:var(--muted);">${esc(t('safety.v1_title'))}</div>
+        <div style="font-size:20px;font-weight:900;margin:6px 0;" class="mono">${cnt} / ${maxC} ${cnt >= maxC ? `<span class="tag tag-l4">${esc(t('safety.v1_tripped'))}</span>` : `<span class="tag tag-official">${esc(t('safety.v1_ok'))}</span>`}</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.5;">${esc(t('safety.v1_desc'))}</div>
         <div style="margin-top:10px;">
-          <button class="btn btn-sm ${cnt > 0 || tripped ? 'btn-amber' : ''}" onclick="resetSafetyBreaker()">重置崩溃计数 / 解除熔断</button>
+          <button class="btn btn-sm ${cnt > 0 || tripped ? 'btn-amber' : ''}" onclick="resetSafetyBreaker()">${esc(t('safety.v1_reset_btn'))}</button>
         </div>
       </div>
       <div class="safety-stat">
-        <div style="font-size:12px;color:var(--muted);">安全阀 #2 · U 盘物理免变砖开关</div>
-        <div style="font-size:20px;font-weight:900;margin:6px 0;">${usbNow ? '<span class="tag tag-l4">已检测到安全阀 U 盘</span>' : '<span class="tag tag-official">未插安全阀 U 盘</span>'}</div>
-        <div style="font-size:11px;color:var(--muted);line-height:1.5;">极端故障时，只需在任意 U 盘根目录新建空文件 <b class="mono">PLAIDBOX_SAFE_MODE</b>（或 <b class="mono">.txt</b>），插上手套箱 USB 口重启车机，即可 100% 跳过挂载恢复原厂系统。</div>
-        ${as.usb_flag_path ? `<div class="mono" style="font-size:11px;color:#fca5a5;margin-top:6px;">命中路径: ${esc(as.usb_flag_path)}</div>` : ''}
+        <div style="font-size:12px;color:var(--muted);">${esc(t('safety.v2_title'))}</div>
+        <div style="font-size:20px;font-weight:900;margin:6px 0;">${usbNow ? `<span class="tag tag-l4">${esc(t('safety.v2_detected'))}</span>` : `<span class="tag tag-official">${esc(t('safety.v2_none'))}</span>`}</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.5;">${esc(t('safety.v2_desc'))}</div>
+        ${as.usb_flag_path ? `<div class="mono" style="font-size:11px;color:#fca5a5;margin-top:6px;">${esc(t('safety.v2_hit', { p: as.usb_flag_path }))}</div>` : ''}
       </div>
     </div>
     <div style="margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.03);border:1px solid var(--border);font-size:12px;">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
         <div>
-          <div style="font-size:14px;font-weight:800;">故障诊断与遇错自动上报（零 VIN / 匿名脱敏）</div>
-          <div style="color:var(--muted);margin-top:3px;">开启后当安装报错、守护异常拉起或前端报错时，自动脱敏上传系统资源与最近日志到服务端后台「车机异常上报」面板，方便精准排障。</div>
+          <div style="font-size:14px;font-weight:800;">${esc(t('safety.diag_title'))}</div>
+          <div style="color:var(--muted);margin-top:3px;">${esc(t('safety.diag_desc'))}</div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn btn-sm ${state.errorReportEnabled ? 'btn-green' : ''}" onclick="toggleErrorReporting()">${state.errorReportEnabled ? '● 遇错自动上报：已开启' : '遇错自动上报：已关闭'}</button>
-          <button class="btn btn-primary btn-sm" onclick="sendManualErrorReport()">立即一键上报诊断日志</button>
+          <button class="btn btn-sm ${state.errorReportEnabled ? 'btn-green' : ''}" onclick="toggleErrorReporting()">${esc(state.errorReportEnabled ? t('safety.diag_on') : t('safety.diag_off'))}</button>
+          <button class="btn btn-primary btn-sm" onclick="sendManualErrorReport()">${esc(t('safety.diag_now'))}</button>
         </div>
       </div>
     </div>
     <div style="margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.03);border:1px solid var(--border);font-size:12px;">
-      <div style="font-weight:800;margin-bottom:6px;">实车开机自启入口脚本（免改 SquashFS）</div>
+      <div style="font-weight:800;margin-bottom:6px;">${esc(t('safety.hook_title'))}</div>
       <pre class="code-block mono" style="margin:0;">/bin/bash ${esc(hookPath)}</pre>
-      <div style="color:var(--muted);margin-top:6px;">最近健康确认：<span class="mono">${esc(as.last_healthy_at || '尚未记录')}</span></div>
+      <div style="color:var(--muted);margin-top:6px;">${esc(t('safety.last_healthy'))}<span class="mono">${esc(as.last_healthy_at || t('safety.not_recorded'))}</span></div>
     </div>`;
 }
 
@@ -2772,11 +3822,11 @@ function syncForceUpdateGate() {
   const st = state.status || {};
   const su = st.self_update;
   if (su && su.force_required) {
-    document.getElementById('forceGateTitle').textContent = su.force_title || 'PlaidBox 应用商店强制安全更新';
-    document.getElementById('forceGateReason').textContent = su.force_reason || '官方服务端已下发必装安全更新，请先升级商店后继续使用。';
+    document.getElementById('forceGateTitle').textContent = (!isEnLocale() && su.force_title) ? su.force_title : t('fgate.default_title');
+    document.getElementById('forceGateReason').textContent = (!isEnLocale() && su.force_reason) ? su.force_reason : t('fgate.default_reason');
     document.getElementById('forceGateVer').textContent = `v${st.version || '?'} → v${su.version || '?'}`;
     document.getElementById('forceGateNotes').textContent = su.notes || '';
-    document.getElementById('forceUpdBtn').textContent = `立即一键热升级至 v${su.version}（约 2 秒 · 免重启车机）`;
+    document.getElementById('forceUpdBtn').textContent = t('fgate.cta_ver', { v: su.version });
     gate.classList.add('open');
   } else {
     gate.classList.remove('open');
@@ -2784,30 +3834,64 @@ function syncForceUpdateGate() {
 }
 
 /* --- Atomic A/B Self-Upgrade Modal --- */
+async function toggleAutoSelfUpdate() {
+  const next = state.autoSelfUpdate === false;
+  try {
+    const res = await apiFetch('/api/v2/prefs/set', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ auto_self_update: next })
+    });
+    if (res && res.ok) {
+      state.autoSelfUpdate = (res.auto_self_update !== false);
+      if (state.status) {
+        state.status.auto_self_update = state.autoSelfUpdate;
+        if (state.status.ui_theme) state.status.ui_theme.auto_self_update = state.autoSelfUpdate;
+      }
+      toast(res.message || (state.autoSelfUpdate ? '已开启后台自动更新商店' : '已关闭后台自动更新商店'), 3000);
+      openUpdateModal();
+    } else {
+      toast((res && res.message) || '保存设置失败', 3000);
+    }
+  } catch (e) {
+    toast('保存设置失败：守护连接异常', 3000);
+  }
+}
+
 function openUpdateModal() {
   const st = state.status || {};
   const su = st.self_update;
   const last = st.last_self_update || {};
+  const autoUpdOn = state.autoSelfUpdate !== false;
   let html = `
+    ${renderLangSelectorHtml()}
     <div style="padding:14px;border-radius:16px;background:rgba(255,255,255,0.04);border:1px solid var(--border);font-size:13px;line-height:1.7;">
-      <div>当前商店版本：<b class="mono">v${esc(st.version || '2.0.0')}</b>（守护进程 v${esc(st.daemon_version || st.version || '2.0.0')}）</div>
-      <div>可回退上一版本：<b class="mono">${st.previous_version ? ('v' + esc(st.previous_version)) : '暂无'}</b></div>
-      <div>升级安全保障：仅认内置官方 ECDSA P-256 公钥 + 预检 <span class="mono">--self-test</span> + 5 秒看门狗自动回滚（免重启 QtCar）</div>
-      ${last.rolled_back ? `<div style="color:#fca5a5;margin-top:6px;">上次升级触发自动回滚：${esc(last.reason || '')}</div>` : ''}
+      <div>${esc(t('upd.cur_ver'))}<b class="mono">v${esc(st.version || '2.10.0')}</b>${esc(t('upd.daemon_ver', { v: st.daemon_version || st.version || '2.10.0' }))}</div>
+      <div>${esc(t('upd.prev_ver'))}<b class="mono">${st.previous_version ? ('v' + esc(st.previous_version)) : esc(t('common.none'))}</b></div>
+      <div>${esc(t('upd.guarantees'))}</div>
+      ${last.rolled_back ? `<div style="color:#fca5a5;margin-top:6px;">${esc(t('upd.rolled_back', { r: last.reason || '' }))}</div>` : ''}
+      ${last.ok && last.trigger === 'auto' && last.to ? `<div style="color:#6ee7b7;margin-top:6px;">${esc(t('upd.last_auto', { from: last.from || '?', to: last.to, at: last.at || '' }))}</div>` : ''}
+    </div>
+    <div style="margin-top:12px;padding:12px 14px;border-radius:14px;background:rgba(255,255,255,0.03);border:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <div>
+        <div style="font-size:13px;font-weight:700;">${esc(t('upd.auto_title'))}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px;">${esc(t('upd.auto_desc'))}</div>
+      </div>
+      <button class="btn btn-sm ${autoUpdOn ? 'btn-green' : ''}" onclick="toggleAutoSelfUpdate()">${esc(autoUpdOn ? t('upd.auto_on') : t('upd.auto_off'))}</button>
     </div>`;
   if (su) {
     html += `
       <div style="margin-top:14px;padding:16px;border-radius:16px;background:rgba(16,185,129,0.14);border:1px solid rgba(52,211,153,0.45);">
-        <div style="font-size:15px;font-weight:800;">发现官方商店新版本 v${esc(su.version)}</div>
+        <div style="font-size:15px;font-weight:800;">${esc(t('upd.new_found', { v: su.version }))}</div>
         <div style="font-size:12px;color:var(--muted);margin:6px 0 12px;">${esc(su.notes || '')}</div>
-        <button class="btn btn-green" onclick="triggerSelfUpdate()">一键热升级至 v${esc(su.version)}（约 2 秒）</button>
+        <button class="btn btn-green" onclick="triggerSelfUpdate()">${esc(t('upd.cta_now', { v: su.version }))}</button>
       </div>`;
   } else {
-    html += `<div style="margin-top:14px;font-size:13px;color:var(--muted);">当前已是官方源最新版本。可点击下方按钮立即检查更新。</div>`;
+    html += `<div style="margin-top:14px;font-size:13px;color:var(--muted);">${esc(t('upd.up_to_date'))}</div>`;
   }
   html += `<div style="display:flex;gap:10px;margin-top:16px;">
-    <button class="btn btn-sm" onclick="syncAllSources().then(openUpdateModal)">检查官方更新</button>
-    ${st.previous_version ? `<button class="btn btn-amber btn-sm" onclick="triggerSelfRollback()">一键热回退至 v${esc(st.previous_version)}</button>` : ''}
+    <button class="btn btn-sm" onclick="syncAllSources().then(openUpdateModal)">${esc(t('upd.check_btn'))}</button>
+    ${st.previous_version ? `<button class="btn btn-amber btn-sm" onclick="triggerSelfRollback()">${esc(t('upd.rollback_btn', { v: st.previous_version }))}</button>` : ''}
   </div>
   <div id="updProgress" style="margin-top:12px;font-size:13px;color:#93c5fd;"></div>`;
   document.getElementById('updateBody').innerHTML = html;
@@ -2825,31 +3909,31 @@ async function waitVersionAndReload(targetVer, sel = '#updProgress') {
     try {
       const st = await apiFetch('/api/v2/status');
       if (st.ok && st.version === targetVer) {
-        if (box) box.textContent = '热切换成功 (v' + targetVer + ')！正在刷新界面...';
+        if (box) box.textContent = t('upd.prog_ok_reload', { v: targetVer });
         setTimeout(() => window.location.reload(), 500);
         return;
       }
     } catch (e) {}
   }
-  if (box) box.textContent = '等待超时，请手动刷新页面查看状态。';
+  if (box) box.textContent = t('upd.prog_wait_timeout');
 }
 
 async function triggerSelfUpdate(sel = '#updProgress') {
   if (state._selfUpdBusy) return;
   state._selfUpdBusy = true;
   const box = document.querySelector(sel) || document.getElementById('updProgress');
-  if (box) box.textContent = '正在下载官方升级包、验签 ECDSA 与执行 --self-test 预检...';
+  if (box) box.textContent = t('upd.prog_downloading');
   try {
     const res = await apiFetch('/api/v2/self-update', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}', _timeoutMs: 65000 });
     if (res.ok && res.target_version) {
-      if (box) box.textContent = res.message + ' 正在等待新版守护进程就绪...';
+      if (box) box.textContent = t('upd.prog_waiting', { msg: translateBackendMsg(res.message || '') });
       await waitVersionAndReload(res.target_version, sel);
     } else {
-      if (box) box.textContent = '升级中止：' + (res.message || '未知错误');
+      if (box) box.textContent = t('upd.prog_aborted', { msg: translateBackendMsg(res.message || '') });
     }
   } catch (e) {
-    if (box) box.textContent = '升级请求超时或连接中断，请检查网络后重试。';
-    toast('商店自升级请求超时，请稍候重试', 4000);
+    if (box) box.textContent = t('upd.prog_timeout');
+    toast(t('upd.prog_timeout'), 4000);
   } finally {
     state._selfUpdBusy = false;
   }
@@ -2859,17 +3943,17 @@ async function triggerSelfRollback() {
   if (state._selfUpdBusy) return;
   state._selfUpdBusy = true;
   const box = document.getElementById('updProgress');
-  if (box) box.textContent = '正在热回退至上一版本...';
+  if (box) box.textContent = t('upd.prog_rb_start');
   try {
     const res = await apiFetch('/api/v2/self-rollback', { method: 'POST' });
     if (res.ok && res.target_version) {
       await waitVersionAndReload(res.target_version);
     } else if (box) {
-      box.textContent = '回退失败：' + (res.message || '');
+      box.textContent = t('upd.prog_rb_fail', { msg: translateBackendMsg(res.message || '') });
     }
   } catch (e) {
-    if (box) box.textContent = '回退请求超时或连接中断，请稍候重试。';
-    toast('商店热回退请求超时，请稍候重试', 4000);
+    if (box) box.textContent = t('upd.prog_rb_timeout');
+    toast(t('upd.prog_rb_timeout'), 4000);
   } finally {
     state._selfUpdBusy = false;
   }
@@ -2893,7 +3977,7 @@ function connectVehicleWS() {
           applyEffectiveTheme();
         } else if (msg.method === 'VehicleShiftStateChanged' && msg.params) {
           const g = msg.params.shiftState || 'P';
-          document.getElementById('gearPill').textContent = (g === 'P' ? 'P 驻车安全' : ('行车档位: ' + g));
+          document.getElementById('gearPill').textContent = (g === 'P' ? t('top.park_safe') : t('top.gear_drive', { g }));
         }
       } catch (e) {}
     };
@@ -2922,14 +4006,10 @@ window.addEventListener('unhandledrejection', ev => {
   }
 });
 
-applyEffectiveTheme();
-updateErrorReportBtn();
-connectVehicleWS();
-refreshAll();
-setInterval(() => {
-  if (state._pollingStatus) return;
+function pollStatusFg() {
+  if (state._pollingStatus || document.hidden || document.visibilityState === 'hidden') return;
   state._pollingStatus = true;
-  apiFetch('/api/v2/status').then(st => {
+  apiFetch('/api/v2/status?fg=1').then(st => {
     const wasDown = !state.wasOnline || (state._failStreak || 0) >= 2;
     const ok = updateHeaderFromStatus(st);
     if (ok && wasDown) {
@@ -2940,7 +4020,27 @@ setInterval(() => {
   }).finally(() => {
     state._pollingStatus = false;
   });
-}, 3000);
+}
+
+function notifyHubBackground() {
+  try {
+    fetch(API + '/api/v2/status?fg=0', { cache: 'no-store', keepalive: true }).catch(() => {});
+  } catch (e) {}
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || document.visibilityState === 'hidden') {
+    notifyHubBackground();
+  } else {
+    pollStatusFg();
+  }
+});
+window.addEventListener('pagehide', notifyHubBackground);
+
+applyStaticI18n();
+connectVehicleWS();
+refreshAll();
+setInterval(pollStatusFg, 3000);
 </script>
 </body>
 </html>
