@@ -44,7 +44,7 @@
 #include <unistd.h>
 
 #ifndef APPSTORE_VERSION
-#define APPSTORE_VERSION "2.10.1"
+#define APPSTORE_VERSION "2.10.2"
 #endif
 
 #define LIFECYCLE_TRANSITION_FILE "/run/appstore/lifecycle.transition"
@@ -91,6 +91,129 @@ static pthread_mutex_t g_fg_mu = PTHREAD_MUTEX_INITIALIZER;
 static uint64_t g_hub_fg_last_ms = 0;
 static uint64_t g_hub_bg_since_ms = 0;
 static int g_hub_explicit_bg = 0;
+
+/* Safe manual integer parser (zero sscanf/strtol/strtoul for GLIBC <= 2.34) */
+static int parse_int_manual_dm(const char *s, int defv) {
+    if (!s) return defv;
+    while (*s == ' ' || *s == '\t' || *s == '\n' || *s == '\r') s++;
+    int neg = 0;
+    if (*s == '-') { neg = 1; s++; }
+    else if (*s == '+') s++;
+    if (*s < '0' || *s > '9') return defv;
+    int val = 0;
+    while (*s >= '0' && *s <= '9') {
+        if (val < 10000000) val = val * 10 + (*s - '0');
+        s++;
+    }
+    return neg ? -val : val;
+}
+
+static int read_sysfs_int_dm(const char *path, int *out_val) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    char buf[64];
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0) return 0;
+    buf[n] = '\0';
+    int v = parse_int_manual_dm(buf, -999999);
+    if (v == -999999) return 0;
+    *out_val = v;
+    return 1;
+}
+
+/* Stateless fail-open display-off / loadshed detector */
+static int is_vehicle_display_sleeping(void) {
+    const char *rdir = getenv("PLAIDBOX_RUNSVDIR_DIR");
+    if (!rdir || !*rdir) rdir = "/run/runit/runsvdir";
+    char lpath[320], lbuf[320];
+    snprintf(lpath, sizeof(lpath), "%s/current", rdir);
+    ssize_t ln = readlink(lpath, lbuf, sizeof(lbuf) - 1);
+    if (ln > 0) {
+        lbuf[ln] = '\0';
+        while (ln > 1 && lbuf[ln - 1] == '/') lbuf[--ln] = '\0';
+        const char *base = strrchr(lbuf, '/');
+        base = base ? base + 1 : lbuf;
+        if (strcmp(base, "loadshed") == 0 ||
+            strcmp(base, "lowpower") == 0 ||
+            strcmp(base, "sentry") == 0) {
+            return 1;
+        }
+    }
+
+    const char *bdir = getenv("PLAIDBOX_BACKLIGHT_DIR");
+    if (!bdir || !*bdir) bdir = "/sys/class/backlight";
+    DIR *d = opendir(bdir);
+    if (!d) return 0;
+    int found_bl = 0, any_on = 0;
+    struct dirent *ent;
+    while ((ent = readdir(d)) != NULL) {
+        if (ent->d_name[0] == '.') continue;
+        char p_pwr[512], p_act[512], p_bri[512];
+        snprintf(p_pwr, sizeof(p_pwr), "%s/%.128s/bl_power", bdir, ent->d_name);
+        snprintf(p_act, sizeof(p_act), "%s/%.128s/actual_brightness", bdir, ent->d_name);
+        snprintf(p_bri, sizeof(p_bri), "%s/%.128s/brightness", bdir, ent->d_name);
+        int bl_pwr = 0, bri = -1;
+        int has_pwr = read_sysfs_int_dm(p_pwr, &bl_pwr);
+        int has_bri = read_sysfs_int_dm(p_act, &bri);
+        if (!has_bri) has_bri = read_sysfs_int_dm(p_bri, &bri);
+        if (!has_pwr && !has_bri) continue;
+        found_bl++;
+        if (!has_bri) {
+            if (bl_pwr == 0) any_on = 1;
+        } else if (bl_pwr == 0 && bri > 0) {
+            any_on = 1;
+        }
+    }
+    closedir(d);
+    if (found_bl > 0 && !any_on) return 1;
+    return 0;
+}
+
+/* Zero-fork in-process check of bind mounts & active companion service PIDs during quiet mode */
+static int check_runtime_healthy_inproc(void) {
+    FILE *fp = fopen("/proc/mounts", "r");
+    if (!fp) return 0;
+    int has_wa = 0, has_sv = 0;
+    char line[1024];
+    while (fgets(line, sizeof(line), fp) != NULL) {
+        char *sp1 = strchr(line, ' ');
+        if (!sp1) continue;
+        char *mp = sp1 + 1;
+        char *sp2 = strchr(mp, ' ');
+        if (!sp2) continue;
+        *sp2 = '\0';
+        if (strcmp(mp, "/usr/tesla/UI/assets/web-apps") == 0) has_wa = 1;
+        else if (strcmp(mp, "/etc/sandbox.d/vars") == 0) has_sv = 1;
+    }
+    fclose(fp);
+    if (!has_wa || !has_sv) return 0;
+
+    DIR *sd = opendir("/run/appstore/services");
+    if (!sd) return 1;
+    int healthy = 1;
+    struct dirent *ent;
+    while ((ent = readdir(sd)) != NULL) {
+        if (ent->d_name[0] == '.') continue;
+        char pfile[384], afile[384];
+        snprintf(pfile, sizeof(pfile), "/run/appstore/services/%.128s/service.pid", ent->d_name);
+        snprintf(afile, sizeof(afile), "/run/appstore/services/%.128s/.active", ent->d_name);
+        int has_active = (access(afile, F_OK) == 0);
+        int pid = 0;
+        int has_pid = read_sysfs_int_dm(pfile, &pid);
+        if (has_pid) {
+            if (pid <= 1 || kill((pid_t)pid, 0) != 0) {
+                healthy = 0;
+                break;
+            }
+        } else if (has_active) {
+            healthy = 0;
+            break;
+        }
+    }
+    closedir(sd);
+    return healthy;
+}
 
 static int is_hub_webapp_running(void) {
     DIR *d = opendir("/proc");
@@ -720,12 +843,23 @@ static int run_ctl_timeout(char *const argv[], char *outbuf, size_t outcap, int 
         close(out_pipe[1]);
         close(err_pipe[1]);
         for (int lfd = 6; lfd <= 9; lfd++) close(lfd);
-        char *envp[] = {
-            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-            "HOME=/root",
-            "APPSTORE_DAEMON_VERSION=" APPSTORE_VERSION,
-            NULL
-        };
+        char env_bl[320], env_rsv[320];
+        char *envp[8];
+        int ei = 0;
+        envp[ei++] = "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+        envp[ei++] = "HOME=/root";
+        envp[ei++] = "APPSTORE_DAEMON_VERSION=" APPSTORE_VERSION;
+        const char *eb = getenv("PLAIDBOX_BACKLIGHT_DIR");
+        if (eb && *eb) {
+            snprintf(env_bl, sizeof(env_bl), "PLAIDBOX_BACKLIGHT_DIR=%.280s", eb);
+            envp[ei++] = env_bl;
+        }
+        const char *er = getenv("PLAIDBOX_RUNSVDIR_DIR");
+        if (er && *er) {
+            snprintf(env_rsv, sizeof(env_rsv), "PLAIDBOX_RUNSVDIR_DIR=%.280s", er);
+            envp[ei++] = env_rsv;
+        }
+        envp[ei] = NULL;
         execve("/bin/bash", argv, envp);
         _exit(127);
     }
@@ -901,12 +1035,23 @@ static void spawn_detached_ctl(const char *cmd, const char *arg1, unsigned int d
             argv[2] = (char *)cmd;
             argv[3] = (char *)arg1;
             argv[4] = NULL;
-            char *envp[] = {
-                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                "HOME=/root",
-                "APPSTORE_DAEMON_VERSION=" APPSTORE_VERSION,
-                NULL
-            };
+            char env_bl[320], env_rsv[320];
+            char *envp[8];
+            int ei = 0;
+            envp[ei++] = "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+            envp[ei++] = "HOME=/root";
+            envp[ei++] = "APPSTORE_DAEMON_VERSION=" APPSTORE_VERSION;
+            const char *eb = getenv("PLAIDBOX_BACKLIGHT_DIR");
+            if (eb && *eb) {
+                snprintf(env_bl, sizeof(env_bl), "PLAIDBOX_BACKLIGHT_DIR=%.280s", eb);
+                envp[ei++] = env_bl;
+            }
+            const char *er = getenv("PLAIDBOX_RUNSVDIR_DIR");
+            if (er && *er) {
+                snprintf(env_rsv, sizeof(env_rsv), "PLAIDBOX_RUNSVDIR_DIR=%.280s", er);
+                envp[ei++] = env_rsv;
+            }
+            envp[ei] = NULL;
             execve("/bin/bash", argv, envp);
             _exit(127);
         }
@@ -2119,7 +2264,7 @@ int main(int argc, char **argv) {
 
     uint64_t last_wd_ms = boot_ms, last_svc_wd_ms = boot_ms, sb_next_retry_ms = 0, last_ns_scan_ms = boot_ms;
     uint64_t s3_grace_until_ms = 0;
-    int sb_streak = 0, sb_reported = 0;
+    int sb_streak = 0, sb_reported = 0, prev_disp_sleeping = 0;
     int64_t prev_s3_delta_ms = get_s3_suspend_delta_ms();
     uint64_t s3_wave1_ms = 0, s3_wave2_ms = 0, s3_wave3_ms = 0;
 
@@ -2187,7 +2332,23 @@ int main(int argc, char **argv) {
             }
         }
 
-        if (now_ms_val - last_ns_scan_ms >= 1000ULL) {
+        int disp_sleeping = is_vehicle_display_sleeping();
+        /* Aborted-sleep / screen-wake edge: immediately reset retry backoff and rescan netns/services/statusbar */
+        if (prev_disp_sleeping && !disp_sleeping) {
+            sb_streak = 0;
+            sb_next_retry_ms = 0;
+            last_wd_ms = 0;
+            last_ns_scan_ms = 0;
+            last_svc_wd_ms = 0;
+        }
+        prev_disp_sleeping = disp_sleeping;
+        int quiet_allowed = (disp_sleeping &&
+                             (now_ms_val - boot_ms) >= 60000ULL &&
+                             now_ms_val >= s3_grace_until_ms &&
+                             s3_wave1_ms == 0 && s3_wave2_ms == 0 && s3_wave3_ms == 0);
+
+        uint64_t ns_scan_interval = quiet_allowed ? 10000ULL : 1000ULL;
+        if (now_ms_val - last_ns_scan_ms >= ns_scan_interval) {
             last_ns_scan_ms = now_ms_val;
             refresh_all_netns_watchers(watchers);
         }
@@ -2206,11 +2367,13 @@ int main(int argc, char **argv) {
         int cur_pair_fd = g_pair_fd;
         pthread_mutex_unlock(&g_pair_mu);
 
-        /* Periodic companion service & overlay watchdog (every 15s, lightweight lock-free fast path) */
+        /* Periodic companion service & overlay watchdog (every 15s; zero-fork in-process check during quiet mode) */
         if (now_ms_val - last_svc_wd_ms >= 15000ULL) {
             last_svc_wd_ms = now_ms_val;
             if (access("/run/appstore/merged-webapps/appstore.hub", F_OK) == 0) {
-                spawn_detached_ctl("ensure-services-fast", NULL, 0);
+                if (!(quiet_allowed && check_runtime_healthy_inproc())) {
+                    spawn_detached_ctl("ensure-services-fast", NULL, 0);
+                }
                 struct stat st_idx;
                 if (stat("/opt/games/usr/appstore/cache/repos/official/index.json", &st_idx) == 0) {
                     if (st_idx.st_mtime != last_off_idx_mtime) {
@@ -2224,7 +2387,7 @@ int main(int argc, char **argv) {
             }
         }
 
-        /* Background silent self-update trigger (only when PlaidBox UI is not in foreground and idle) */
+        /* Background silent self-update trigger (only when awake, PlaidBox UI not in foreground, and idle) */
         if ((next_bg_upd_ms > 0 && now_ms_val >= next_bg_upd_ms) ||
             (opp_bg_upd_ms > 0 && now_ms_val >= opp_bg_upd_ms)) {
             int is_full_check = (next_bg_upd_ms > 0 && now_ms_val >= next_bg_upd_ms) ? 1 : 0;
@@ -2235,7 +2398,7 @@ int main(int argc, char **argv) {
             int planned = is_planned_lifecycle_transition_ms(now_ms_val, boot_ms, s3_grace_until_ms);
             int fg_idle = compute_hub_idle_locked_snapshot(now_ms_val, NULL, NULL, NULL);
             if (access("/run/appstore/merged-webapps/appstore.hub", F_OK) == 0 &&
-                !planned && wk == 0 && cur_pair_fd < 0 && fg_idle) {
+                !disp_sleeping && !planned && wk == 0 && cur_pair_fd < 0 && fg_idle) {
                 spawn_detached_ctl("bg-auto-self-update", is_full_check ? NULL : "--cached-only", 0);
                 opp_bg_upd_ms = 0;
                 if (is_full_check) {
@@ -2247,8 +2410,8 @@ int main(int argc, char **argv) {
             }
         }
 
-        /* Watchdog: auto-heal plaidbox-statusbar if it crashes while store is active */
-        if ((now_ms_val - boot_ms) >= 6000ULL && (now_ms_val - last_wd_ms) >= 3000ULL) {
+        /* Watchdog: auto-heal plaidbox-statusbar if it crashes while awake & store is active */
+        if (!quiet_allowed && (now_ms_val - boot_ms) >= 6000ULL && (now_ms_val - last_wd_ms) >= 3000ULL) {
             last_wd_ms = now_ms_val;
             if (access("/run/appstore/merged-webapps/appstore.hub", F_OK) == 0 &&
                 access("/run/appstore/bin/plaidbox-statusbar", X_OK) == 0) {
@@ -2265,13 +2428,13 @@ int main(int argc, char **argv) {
                             if (planned) {
                                 sb_next_retry_ms = now_ms_val + 3000ULL;
                             } else {
-                                if (!sb_reported) {
-                                    sb_reported = 1;
-                                    spawn_detached_ctl("report-auto-error", "statusbar-crash", 100000);
-                                }
                                 int shift = sb_streak > 3 ? 3 : sb_streak;
                                 sb_next_retry_ms = now_ms_val + ((uint64_t)(3 << shift) * 1000ULL);
                                 sb_streak++;
+                                if (!sb_reported && sb_streak >= 2) {
+                                    sb_reported = 1;
+                                    spawn_detached_ctl("report-auto-error", "statusbar-crash", 100000);
+                                }
                             }
                         }
                     } else {
@@ -2314,7 +2477,8 @@ int main(int argc, char **argv) {
             kinds[nfds++] = 1;
         }
 
-        int pr = poll(pfds, (nfds_t)nfds, 400);
+        int poll_ms = (quiet_allowed && cur_pair_fd < 0) ? 2000 : 400;
+        int pr = poll(pfds, (nfds_t)nfds, poll_ms);
         if (pr > 0) {
             for (int i = 0; i < nfds; i++) {
                 if (!(pfds[i].revents & POLLIN)) continue;

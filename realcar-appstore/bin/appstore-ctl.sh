@@ -231,7 +231,7 @@ jq() {
 }
 
 STORE_DIR="${APPSTORE_DIR:-/opt/games/usr/appstore}"
-CUR_VER="$(cat "$STORE_DIR/current_version" 2>/dev/null | tr -d ' \r\n' || echo "2.10.1")"
+CUR_VER="$(cat "$STORE_DIR/current_version" 2>/dev/null | tr -d ' \r\n' || echo "2.10.2")"
 REL_DIR="$STORE_DIR/releases/$CUR_VER"
 RUN_DIR="/run/appstore"
 
@@ -477,6 +477,21 @@ is_mounted() {
     awk -v t="$target" '$2 == t { found = 1; exit } END { exit !found }' /proc/mounts
 }
 
+mount_layer_count() {
+    local target="$1"
+    awk -v t="$target" '$2 == t { c++ } END { print c + 0 }' /proc/mounts
+}
+
+unmount_all_layers() {
+    local target="$1"
+    local i=0
+    while is_mounted "$target" && [ "$i" -lt 32 ]; do
+        umount -l "$target" 2>/dev/null || umount -f "$target" 2>/dev/null || break
+        i=$((i + 1))
+    done
+    ! is_mounted "$target"
+}
+
 semver_gt() {
     # Returns 0 if $1 > $2 using strict SemVer (1.3.0 > 1.3.0-beta > 1.2.0)
     local a="${1#v}" b="${2#v}"
@@ -672,19 +687,53 @@ EOF
 }
 
 snapshot_stock_once() {
-    mkdir -p "$RUN_DIR/stock/web-apps" "$RUN_DIR/stock/sandbox-vars"
+    mkdir -p "$RUN_DIR/stock/web-apps" "$RUN_DIR/stock/sandbox-vars" "$RUN_DIR/merged-webapps" "$RUN_DIR/sandbox-vars"
 
+    # Guard against poisoned self-bind (e.g. stacked bind mounts caused stock/* to alias writable RAM dir)
+    if is_mounted "$RUN_DIR/stock/web-apps" && [[ "$RUN_DIR/stock/web-apps" -ef "$RUN_DIR/merged-webapps" ]]; then
+        echo "[WARN] snapshot_stock_once: detected self-bound stock/web-apps -> merged-webapps; unmounting" >&2
+        if ! unmount_all_layers "$RUN_DIR/stock/web-apps"; then
+            echo "[ERROR] snapshot_stock_once: failed to detach self-bound stock/web-apps" >&2
+            return 1
+        fi
+    fi
     if ! is_mounted "$RUN_DIR/stock/web-apps"; then
         if is_mounted /usr/tesla/UI/assets/web-apps; then
-            umount -l /usr/tesla/UI/assets/web-apps 2>/dev/null || true
+            unmount_all_layers /usr/tesla/UI/assets/web-apps || true
+        fi
+        if is_mounted /usr/tesla/UI/assets/web-apps; then
+            echo "[ERROR] snapshot_stock_once: /usr/tesla/UI/assets/web-apps still mounted after peeling layers" >&2
+            return 1
         fi
         mount --bind /usr/tesla/UI/assets/web-apps "$RUN_DIR/stock/web-apps"
+        if [[ "$RUN_DIR/stock/web-apps" -ef "$RUN_DIR/merged-webapps" ]]; then
+            echo "[ERROR] snapshot_stock_once: post-mount stock/web-apps still aliases merged-webapps; aborting" >&2
+            unmount_all_layers "$RUN_DIR/stock/web-apps" || true
+            return 1
+        fi
+    fi
+
+    if is_mounted "$RUN_DIR/stock/sandbox-vars" && [[ "$RUN_DIR/stock/sandbox-vars" -ef "$RUN_DIR/sandbox-vars" ]]; then
+        echo "[WARN] snapshot_stock_once: detected self-bound stock/sandbox-vars -> sandbox-vars; unmounting" >&2
+        if ! unmount_all_layers "$RUN_DIR/stock/sandbox-vars"; then
+            echo "[ERROR] snapshot_stock_once: failed to detach self-bound stock/sandbox-vars" >&2
+            return 1
+        fi
     fi
     if ! is_mounted "$RUN_DIR/stock/sandbox-vars"; then
         if is_mounted /etc/sandbox.d/vars; then
-            umount -l /etc/sandbox.d/vars 2>/dev/null || true
+            unmount_all_layers /etc/sandbox.d/vars || true
+        fi
+        if is_mounted /etc/sandbox.d/vars; then
+            echo "[ERROR] snapshot_stock_once: /etc/sandbox.d/vars still mounted after peeling layers" >&2
+            return 1
         fi
         mount --bind /etc/sandbox.d/vars "$RUN_DIR/stock/sandbox-vars"
+        if [[ "$RUN_DIR/stock/sandbox-vars" -ef "$RUN_DIR/sandbox-vars" ]]; then
+            echo "[ERROR] snapshot_stock_once: post-mount stock/sandbox-vars still aliases sandbox-vars; aborting" >&2
+            unmount_all_layers "$RUN_DIR/stock/sandbox-vars" || true
+            return 1
+        fi
     fi
 }
 
@@ -763,7 +812,7 @@ plaidbox_client_hdr() {
             fwv="$(echo "$vp" | jq -r '.firmware_version // "unknown"' 2>/dev/null || echo unknown)"
         fi
     fi
-    printf 'X-PlaidBox-Client: PlaidBox/%s; platform=%s; model=%s; fw=%s' "${CUR_VER:-2.10.1}" "$plat" "$vmod" "$fwv"
+    printf 'X-PlaidBox-Client: PlaidBox/%s; platform=%s; model=%s; fw=%s' "${CUR_VER:-2.10.2}" "$plat" "$vmod" "$fwv"
 }
 
 CF_BEST_IP_CACHE="/run/appstore/cf_best_ip"
@@ -1490,7 +1539,18 @@ adapt_webapp_for_firmware() {
 }
 
 sync_webapps() {
-    mkdir -p "$RUN_DIR/merged-webapps"
+    mkdir -p "$RUN_DIR/merged-webapps" "$RUN_DIR/sandbox-vars"
+
+    # Require a valid, non-self-bound stock/web-apps snapshot before mutating merged-webapps
+    if ! is_mounted "$RUN_DIR/stock/web-apps" || [[ "$RUN_DIR/stock/web-apps" -ef "$RUN_DIR/merged-webapps" ]]; then
+        echo "[WARN] sync_webapps: stock/web-apps missing or aliases merged-webapps; repairing snapshot" >&2
+        snapshot_stock_once || return 1
+        if ! is_mounted "$RUN_DIR/stock/web-apps" || [[ "$RUN_DIR/stock/web-apps" -ef "$RUN_DIR/merged-webapps" ]]; then
+            echo "[ERROR] sync_webapps: stock/web-apps still invalid/aliased; aborting" >&2
+            return 1
+        fi
+    fi
+
     if [ -d "$REL_DIR/webapps/appstore.hub" ]; then
         chmod -R u+w "$WEBAPPS_DIR/appstore.hub" 2>/dev/null || true
         rm -rf "$WEBAPPS_DIR/appstore.hub"
@@ -1577,8 +1637,27 @@ sync_webapps() {
     mirror_repo_icons
     chmod 755 "$RUN_DIR/merged-webapps" 2>/dev/null || true
 
-    if ! is_mounted /usr/tesla/UI/assets/web-apps; then
+    local wa_layers
+    wa_layers="$(mount_layer_count /usr/tesla/UI/assets/web-apps)"
+    if [ "$wa_layers" -gt 1 ] || { [ "$wa_layers" -eq 1 ] && ! [[ /usr/tesla/UI/assets/web-apps -ef "$RUN_DIR/merged-webapps" ]]; }; then
+        if ! unmount_all_layers /usr/tesla/UI/assets/web-apps; then
+            echo "[ERROR] sync_webapps: failed to peel stacked /usr/tesla/UI/assets/web-apps mounts" >&2
+            return 1
+        fi
+        wa_layers="$(mount_layer_count /usr/tesla/UI/assets/web-apps)"
+    fi
+    if [ "$wa_layers" -eq 0 ]; then
         mount --bind "$RUN_DIR/merged-webapps" /usr/tesla/UI/assets/web-apps
+    fi
+
+    # Require a valid, non-self-bound stock/sandbox-vars snapshot before clearing sandbox-vars
+    if ! is_mounted "$RUN_DIR/stock/sandbox-vars" || [[ "$RUN_DIR/stock/sandbox-vars" -ef "$RUN_DIR/sandbox-vars" ]]; then
+        echo "[WARN] sync_webapps: stock/sandbox-vars missing or aliases sandbox-vars; repairing snapshot" >&2
+        snapshot_stock_once || return 1
+        if ! is_mounted "$RUN_DIR/stock/sandbox-vars" || [[ "$RUN_DIR/stock/sandbox-vars" -ef "$RUN_DIR/sandbox-vars" ]]; then
+            echo "[ERROR] sync_webapps: stock/sandbox-vars still invalid/aliased; aborting before rm -rf" >&2
+            return 1
+        fi
     fi
 
     chmod -R u+w "$RUN_DIR/sandbox-vars" 2>/dev/null || true
@@ -1592,7 +1671,16 @@ sync_webapps() {
         fi
     done
     chmod -R a+rX "$RUN_DIR/sandbox-vars"
-    if ! is_mounted /etc/sandbox.d/vars; then
+    local sv_layers
+    sv_layers="$(mount_layer_count /etc/sandbox.d/vars)"
+    if [ "$sv_layers" -gt 1 ] || { [ "$sv_layers" -eq 1 ] && ! [[ /etc/sandbox.d/vars -ef "$RUN_DIR/sandbox-vars" ]]; }; then
+        if ! unmount_all_layers /etc/sandbox.d/vars; then
+            echo "[ERROR] sync_webapps: failed to peel stacked /etc/sandbox.d/vars mounts" >&2
+            return 1
+        fi
+        sv_layers="$(mount_layer_count /etc/sandbox.d/vars)"
+    fi
+    if [ "$sv_layers" -eq 0 ]; then
         mount --bind "$RUN_DIR/sandbox-vars" /etc/sandbox.d/vars
     fi
 }
@@ -2290,8 +2378,10 @@ cmd_statusbar_action() {
     printf '%s\n' "$action" > "$STATUSBAR_DIR/${app_id}.cmd"
     local out="" _sb_rc=0
     if [ -f "$WEBAPPS_DIR/$app_id/backend/helper.sh" ]; then
-        cp -f "$WEBAPPS_DIR/$app_id/backend/helper.sh" "$RUN_DIR/bin/helper-${app_id}.sh"
-        chmod 755 "$RUN_DIR/bin/helper-${app_id}.sh"
+        local htmp="$RUN_DIR/bin/helper-${app_id}.sh.tmp.$$"
+        cp -f "$WEBAPPS_DIR/$app_id/backend/helper.sh" "$htmp"
+        chmod 755 "$htmp"
+        mv -f "$htmp" "$RUN_DIR/bin/helper-${app_id}.sh"
         run_pipe_cmd_bounded_timeout 8 out _sb_rc /bin/bash "$RUN_DIR/bin/helper-${app_id}.sh" "statusbar-${action}"
     fi
     jq -n --arg id "$app_id" --arg act "$action" --arg out "$out" \
@@ -2627,6 +2717,14 @@ if [ ! -x /run/appstore/bin/appstore-daemon ] && [ -x /opt/games/usr/appstore/bi
         && chmod 755 /run/appstore/bin/appstore-daemon.tmp.$$ 2>/dev/null \
         && mv -f /run/appstore/bin/appstore-daemon.tmp.$$ /run/appstore/bin/appstore-daemon 2>/dev/null || true
 fi
+EOF
+    if [[ "${PLAIDBOX_BACKLIGHT_DIR:-}" =~ ^/[a-zA-Z0-9_./-]+$ ]]; then
+        printf 'export PLAIDBOX_BACKLIGHT_DIR=%q\n' "$PLAIDBOX_BACKLIGHT_DIR" >> "$RUN_DIR/sv/plaidbox/run.tmp.$$"
+    fi
+    if [[ "${PLAIDBOX_RUNSVDIR_DIR:-}" =~ ^/[a-zA-Z0-9_./-]+$ ]]; then
+        printf 'export PLAIDBOX_RUNSVDIR_DIR=%q\n' "$PLAIDBOX_RUNSVDIR_DIR" >> "$RUN_DIR/sv/plaidbox/run.tmp.$$"
+    fi
+    cat >> "$RUN_DIR/sv/plaidbox/run.tmp.$$" << 'EOF'
 exec /run/appstore/bin/appstore-daemon --supervise >> /var/log/appstore-daemon.log 2>&1
 EOF
     chmod 755 "$RUN_DIR/sv/plaidbox/run.tmp.$$"
@@ -3545,12 +3643,19 @@ cmd_disable() {
     clear_stale_pair_fw_rules
     stop_all_services
     cleanup_legacy_native_mounts
-    is_mounted /etc/sandbox.d/vars && umount -l /etc/sandbox.d/vars 2>/dev/null || true
-    is_mounted /usr/tesla/UI/assets/web-apps && umount -l /usr/tesla/UI/assets/web-apps 2>/dev/null || true
+    unmount_all_layers /etc/sandbox.d/vars || true
+    unmount_all_layers /usr/tesla/UI/assets/web-apps || true
 
+    local stock_still_mounted=0
     for sdir in "$RUN_DIR/stock/web-apps" "$RUN_DIR/stock/sandbox-vars"; do
-        is_mounted "$sdir" && umount -l "$sdir" 2>/dev/null || true
+        if ! unmount_all_layers "$sdir"; then
+            echo "[ERROR] cmd_disable: $sdir still mounted; refusing rm -rf $RUN_DIR to protect stock files" >&2
+            stock_still_mounted=1
+        fi
     done
+    if [ "$stock_still_mounted" -ne 0 ]; then
+        return 1
+    fi
     rm -rf "$RUN_DIR" 2>/dev/null || { sleep 0.3; rm -rf "$RUN_DIR" 2>/dev/null || true; }
     echo "PlaidBox disabled: all RAM bind mounts, statusbar & companion services removed, system restored to 100% stock."
 }
@@ -6108,8 +6213,10 @@ cmd_bridge_dispatch() {
             helper_args="$(jq -r '.helper_args // ""' "$req")"
             cmd="$(jq -r '.cmd // ""' "$req")"
             if [ -n "$helper_args" ] && [ -f "$WEBAPPS_DIR/$app_id/backend/helper.sh" ]; then
-                cp -f "$WEBAPPS_DIR/$app_id/backend/helper.sh" "$RUN_DIR/bin/helper-${app_id}.sh"
-                chmod 755 "$RUN_DIR/bin/helper-${app_id}.sh"
+                local htmp="$RUN_DIR/bin/helper-${app_id}.sh.tmp.$$"
+                cp -f "$WEBAPPS_DIR/$app_id/backend/helper.sh" "$htmp"
+                chmod 755 "$htmp"
+                mv -f "$htmp" "$RUN_DIR/bin/helper-${app_id}.sh"
                 run_pipe_cmd_bounded_timeout 12 out rc /bin/bash "$RUN_DIR/bin/helper-${app_id}.sh" "$helper_args"
             elif [ -n "$cmd" ]; then
                 run_pipe_cmd_bounded_timeout 12 out rc /bin/bash -c "$cmd"
@@ -6703,38 +6810,21 @@ cmd_popup() {
     [ -n "$msg" ] || return 0
     command -v dbus-send >/dev/null 2>&1 || return 0
     local cache="/run/appstore/dbus_popup_arity"
-    local arity=""
-    [ -r "$cache" ] && arity="$(cat "$cache" 2>/dev/null | tr -d ' \r\n' || true)"
-    if [ "$arity" = "2" ]; then
-        if dbus-send --system --dest=com.tesla.CenterDisplayDbus --type=method_call \
-            --print-reply --reply-timeout=1200 /CenterDisplayDbus \
-            com.tesla.CenterDisplayDbus.displayMessage \
-            "string:${msg}" "string:${color}" >/dev/null 2>&1; then
-            return 0
-        fi
-        if dbus-send --system --dest=com.tesla.CenterDisplayDbus --type=method_call \
-            --print-reply --reply-timeout=1200 /CenterDisplayDbus \
-            com.tesla.CenterDisplayDbus.displayMessage \
-            "string:${msg}" "string:${color}" "string:popup" >/dev/null 2>&1; then
+    # Always try 3-arg (2026.26+ signature) first so an early-boot timeout never poisons arity to 2
+    if dbus-send --system --dest=com.tesla.CenterDisplayDbus --type=method_call \
+        --print-reply --reply-timeout=1200 /CenterDisplayDbus \
+        com.tesla.CenterDisplayDbus.displayMessage \
+        "string:${msg}" "string:${color}" "string:popup" >/dev/null 2>&1; then
+        if [ ! -r "$cache" ] || [ "$(cat "$cache" 2>/dev/null | tr -d ' \r\n')" != "3" ]; then
             mkdir -p /run/appstore 2>/dev/null && chmod 755 /run/appstore 2>/dev/null && printf '3\n' > "$cache" 2>/dev/null || true
-            return 0
         fi
-    else
-        if dbus-send --system --dest=com.tesla.CenterDisplayDbus --type=method_call \
-            --print-reply --reply-timeout=1200 /CenterDisplayDbus \
-            com.tesla.CenterDisplayDbus.displayMessage \
-            "string:${msg}" "string:${color}" "string:popup" >/dev/null 2>&1; then
-            mkdir -p /run/appstore 2>/dev/null && chmod 755 /run/appstore 2>/dev/null && printf '3\n' > "$cache" 2>/dev/null || true
-            return 0
-        fi
-        if dbus-send --system --dest=com.tesla.CenterDisplayDbus --type=method_call \
-            --print-reply --reply-timeout=1200 /CenterDisplayDbus \
-            com.tesla.CenterDisplayDbus.displayMessage \
-            "string:${msg}" "string:${color}" >/dev/null 2>&1; then
-            mkdir -p /run/appstore 2>/dev/null && chmod 755 /run/appstore 2>/dev/null && printf '2\n' > "$cache" 2>/dev/null || true
-            return 0
-        fi
+        return 0
     fi
+    # Fallback to 2-arg (older firmware) without caching "2"
+    dbus-send --system --dest=com.tesla.CenterDisplayDbus --type=method_call \
+        --print-reply --reply-timeout=1200 /CenterDisplayDbus \
+        com.tesla.CenterDisplayDbus.displayMessage \
+        "string:${msg}" "string:${color}" >/dev/null 2>&1 || true
     return 0
 }
 

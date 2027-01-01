@@ -38,7 +38,7 @@
 #include <unistd.h>
 
 #ifndef APPSTORE_VERSION
-#define APPSTORE_VERSION "2.10.1"
+#define APPSTORE_VERSION "2.10.2"
 #endif
 
 #define LIFECYCLE_TRANSITION_FILE "/run/appstore/lifecycle.transition"
@@ -272,6 +272,94 @@ static int parse_int_manual(const char *s, int defv) {
     return neg ? -val : val;
 }
 
+static int read_sysfs_int(const char *path, int *out_val) {
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    char buf[64];
+    ssize_t n = read(fd, buf, sizeof(buf) - 1);
+    close(fd);
+    if (n <= 0) return 0;
+    buf[n] = '\0';
+    int v = parse_int_manual(buf, -999999);
+    if (v == -999999) return 0;
+    *out_val = v;
+    return 1;
+}
+
+/* Stateless fail-open display-off / loadshed detector.
+ * Returns 1 ONLY when runsvdir is in loadshed/lowpower/sentry OR >=1 backlight panel exists and ALL are off.
+ * Empty/unreadable sysfs always fails open (0 = awake) so the UI can never get stuck asleep. */
+static int is_vehicle_display_sleeping(void) {
+    const char *rdir = getenv("PLAIDBOX_RUNSVDIR_DIR");
+    if (!rdir || !*rdir) rdir = "/run/runit/runsvdir";
+    char lpath[320], lbuf[320];
+    snprintf(lpath, sizeof(lpath), "%s/current", rdir);
+    ssize_t ln = readlink(lpath, lbuf, sizeof(lbuf) - 1);
+    if (ln > 0) {
+        lbuf[ln] = '\0';
+        while (ln > 1 && lbuf[ln - 1] == '/') lbuf[--ln] = '\0';
+        const char *base = strrchr(lbuf, '/');
+        base = base ? base + 1 : lbuf;
+        if (strcmp(base, "loadshed") == 0 ||
+            strcmp(base, "lowpower") == 0 ||
+            strcmp(base, "sentry") == 0) {
+            return 1;
+        }
+    }
+
+    const char *bdir = getenv("PLAIDBOX_BACKLIGHT_DIR");
+    if (!bdir || !*bdir) bdir = "/sys/class/backlight";
+    DIR *d = opendir(bdir);
+    if (!d) return 0;
+    int found_bl = 0, any_on = 0;
+    struct dirent *ent;
+    while ((ent = readdir(d)) != NULL) {
+        if (ent->d_name[0] == '.') continue;
+        char p_pwr[512], p_act[512], p_bri[512];
+        snprintf(p_pwr, sizeof(p_pwr), "%s/%.128s/bl_power", bdir, ent->d_name);
+        snprintf(p_act, sizeof(p_act), "%s/%.128s/actual_brightness", bdir, ent->d_name);
+        snprintf(p_bri, sizeof(p_bri), "%s/%.128s/brightness", bdir, ent->d_name);
+
+        int bl_pwr = 0, bri = -1;
+        int has_pwr = read_sysfs_int(p_pwr, &bl_pwr);
+        int has_bri = read_sysfs_int(p_act, &bri);
+        if (!has_bri) has_bri = read_sysfs_int(p_bri, &bri);
+        if (!has_pwr && !has_bri) {
+            /* Non-backlight subdir or unreadable sysfs: fail-open */
+            continue;
+        }
+        found_bl++;
+        if (!has_bri) {
+            if (bl_pwr == 0) any_on = 1;
+        } else if (bl_pwr == 0 && bri > 0) {
+            any_on = 1;
+        }
+    }
+    closedir(d);
+    if (found_bl > 0 && !any_on) return 1;
+    return 0;
+}
+
+static uint64_t fnv1a_bytes(uint64_t h, const void *data, size_t len) {
+    const unsigned char *p = (const unsigned char *)data;
+    for (size_t i = 0; i < len; i++) {
+        h ^= (uint64_t)p[i];
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
+
+static uint64_t fnv1a_str(uint64_t h, const char *s) {
+    if (!s) s = "";
+    h = fnv1a_bytes(h, s, strlen(s));
+    unsigned char sep = 0x1F;
+    return fnv1a_bytes(h, &sep, 1);
+}
+
+static uint64_t fnv1a_i32(uint64_t h, int v) {
+    return fnv1a_bytes(h, &v, sizeof(v));
+}
+
 static int extract_json_str(const char *json, const char *key, char *out, size_t cap) {
     if (!json || !key || cap == 0) return 0;
     out[0] = '\0';
@@ -370,11 +458,22 @@ static void spawn_ctl(const char *subcmd, const char *app_id, const char *action
             if (app_id && *app_id) argv[ai++] = (char *)app_id;
             if (action && *action) argv[ai++] = (char *)action;
             argv[ai] = NULL;
-            char *envp[] = {
-                "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                "HOME=/root",
-                NULL
-            };
+            char env_bl[320], env_rsv[320];
+            char *envp[8];
+            int ei = 0;
+            envp[ei++] = "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";
+            envp[ei++] = "HOME=/root";
+            const char *eb = getenv("PLAIDBOX_BACKLIGHT_DIR");
+            if (eb && *eb) {
+                snprintf(env_bl, sizeof(env_bl), "PLAIDBOX_BACKLIGHT_DIR=%.280s", eb);
+                envp[ei++] = env_bl;
+            }
+            const char *er = getenv("PLAIDBOX_RUNSVDIR_DIR");
+            if (er && *er) {
+                snprintf(env_rsv, sizeof(env_rsv), "PLAIDBOX_RUNSVDIR_DIR=%.280s", er);
+                envp[ei++] = env_rsv;
+            }
+            envp[ei] = NULL;
             execve("/bin/bash", argv, envp);
             _exit(127);
         }
@@ -1055,6 +1154,8 @@ typedef struct {
     int seg_cnt;
 } PlacementResult;
 
+static uint64_t g_last_xcomp_try = 0;
+
 static void scan_topbar_and_place(Display *dpy, Window root, Window pill_win, Window pop_win,
                                   QtCarSource *qs, int scr_w,
                                   const StatusItem *items, int item_cnt,
@@ -1082,7 +1183,6 @@ static void scan_topbar_and_place(Display *dpy, Window root, Window pill_win, Wi
     XImage *strip = NULL;
     int from_qtcar = 0;
 
-    static uint64_t last_xcomp_try = 0;
     static uint64_t last_win_chk = 0;
     uint64_t t_now = now_ms();
     if (g_xcomp.ready && qs->qtcar_win != None && (t_now - last_win_chk >= 2500)) {
@@ -1096,11 +1196,11 @@ static void scan_topbar_and_place(Display *dpy, Window root, Window pill_win, Wi
             fprintf(stderr, "[plaidbox-statusbar] QtCar window invalidated; rebinding XComposite\n");
             fflush(stderr);
             qtcar_release(dpy, qs);
-            last_xcomp_try = 0;
+            g_last_xcomp_try = 0;
         }
     }
-    if (g_xcomp.ready && qs->qtcar_pix == None && (last_xcomp_try == 0 || t_now - last_xcomp_try >= 5000)) {
-        last_xcomp_try = t_now;
+    if (g_xcomp.ready && qs->qtcar_pix == None && (g_last_xcomp_try == 0 || t_now - g_last_xcomp_try >= 5000)) {
+        g_last_xcomp_try = t_now;
         qtcar_acquire(dpy, root, pill_win, pop_win, qs);
     }
     if (qs->qtcar_pix != None) {
@@ -1636,7 +1736,16 @@ typedef struct {
     int fd, min_x, max_x, min_y, max_y, cur_x, cur_y, down_pending;
 } TouchReader;
 
+static void touch_close(TouchReader *tr) {
+    if (tr->fd >= 0) {
+        close(tr->fd);
+        tr->fd = -1;
+    }
+    tr->down_pending = 0;
+}
+
 static void touch_open(TouchReader *tr) {
+    touch_close(tr);
     tr->fd = open(TOUCH_DEV, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     tr->min_x = 0; tr->max_x = 32767; tr->min_y = 0; tr->max_y = 32767;
     tr->cur_x = 0; tr->cur_y = 0; tr->down_pending = 0;
@@ -1662,21 +1771,30 @@ static int touch_poll_tap(TouchReader *tr, int scr_w, int scr_h, int *out_x, int
     if (tr->fd < 0) return 0;
     struct input_event ev;
     int got_tap = 0;
-    while (read(tr->fd, &ev, sizeof(ev)) == (ssize_t)sizeof(ev)) {
-        if (ev.type == EV_ABS) {
-            if (ev.code == ABS_X || ev.code == ABS_MT_POSITION_X) tr->cur_x = ev.value;
-            else if (ev.code == ABS_Y || ev.code == ABS_MT_POSITION_Y) tr->cur_y = ev.value;
-        } else if (ev.type == EV_KEY) {
-            if ((ev.code == BTN_TOUCH || ev.code == BTN_LEFT) && ev.value == 1) tr->down_pending = 1;
-        } else if (ev.type == EV_SYN && ev.code == SYN_REPORT) {
-            if (tr->down_pending) {
-                tr->down_pending = 0;
-                long rx = (long)(tr->max_x - tr->min_x); if (rx <= 0) rx = 1;
-                long ry = (long)(tr->max_y - tr->min_y); if (ry <= 0) ry = 1;
-                *out_x = (int)(((long)(tr->cur_x - tr->min_x) * (long)scr_w) / rx);
-                *out_y = (int)(((long)(tr->cur_y - tr->min_y) * (long)scr_h) / ry);
-                got_tap = 1;
+    for (;;) {
+        ssize_t n = read(tr->fd, &ev, sizeof(ev));
+        if (n == (ssize_t)sizeof(ev)) {
+            if (ev.type == EV_ABS) {
+                if (ev.code == ABS_X || ev.code == ABS_MT_POSITION_X) tr->cur_x = ev.value;
+                else if (ev.code == ABS_Y || ev.code == ABS_MT_POSITION_Y) tr->cur_y = ev.value;
+            } else if (ev.type == EV_KEY) {
+                if ((ev.code == BTN_TOUCH || ev.code == BTN_LEFT) && ev.value == 1) tr->down_pending = 1;
+            } else if (ev.type == EV_SYN && ev.code == SYN_REPORT) {
+                if (tr->down_pending) {
+                    tr->down_pending = 0;
+                    long rx = (long)(tr->max_x - tr->min_x); if (rx <= 0) rx = 1;
+                    long ry = (long)(tr->max_y - tr->min_y); if (ry <= 0) ry = 1;
+                    *out_x = (int)(((long)(tr->cur_x - tr->min_x) * (long)scr_w) / rx);
+                    *out_y = (int)(((long)(tr->cur_y - tr->min_y) * (long)scr_h) / ry);
+                    got_tap = 1;
+                }
             }
+        } else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR)) {
+            break;
+        } else {
+            /* Device disconnected / S3 rebind (ENODEV/EIO/EOF): close so retry reopens cleanly */
+            touch_close(tr);
+            break;
         }
     }
     return got_tap;
@@ -1871,6 +1989,11 @@ int main(int argc, char **argv) {
     Display *dpy = NULL;
     int wait_logged = 0;
     for (int tries = 0; g_running; tries++) {
+        if (is_vehicle_display_sleeping()) {
+            struct timespec ts = { 1, 500000000L };
+            nanosleep(&ts, NULL);
+            continue;
+        }
         if (tries > 0) try_discover_xauthority(1);
         dpy = open_display_quietly(disp_name, tries > 0);
         if (dpy) break;
@@ -1880,8 +2003,8 @@ int main(int argc, char **argv) {
             fflush(stderr);
         }
         unsigned int sl_us = (tries < 20) ? 500000U : 2000000U;
-        for (unsigned int elapsed = 0; elapsed < sl_us && g_running; elapsed += 100000U) {
-            usleep(100000U);
+        for (unsigned int elapsed = 0; elapsed < sl_us && g_running; elapsed += 250000U) {
+            usleep(250000U);
         }
     }
     if (!dpy) {
@@ -1926,6 +2049,8 @@ int main(int argc, char **argv) {
     qtcar_acquire(dpy, root, pill_win, pop_win, &qs);
 
     TouchReader tr;
+    memset(&tr, 0, sizeof(tr));
+    tr.fd = -1;
     touch_open(&tr);
 
     StatusItem all_items[MAX_ITEMS];
@@ -1946,7 +2071,10 @@ int main(int argc, char **argv) {
     char edit_nwid[24] = "";
     uint64_t boot_ms = now_ms();
     uint64_t last_tap_ms = 0, last_evdev_ms = 0, last_x11_ms = 0, last_poll_ms = 0;
+    uint64_t last_touch_try_ms = boot_ms;
     uint64_t last_dm_wd_ms = boot_ms, dm_next_retry_ms = 0;
+    uint64_t last_data_sig = 0, last_render_sig = 0, last_ximg_ms = 0, last_raise_ms = 0;
+    int display_sleeping = 0, force_redraw = 1;
     int dm_streak = 0, dm_reported = 0;
     int xfd = ConnectionNumber(dpy);
 
@@ -1955,12 +2083,53 @@ int main(int argc, char **argv) {
     fflush(stderr);
 
     while (g_running) {
+        /* Fail-safe stateless quiet mode when display is off or car is in loadshed/lowpower/sentry */
+        int now_sleeping = is_vehicle_display_sleeping();
+        if (now_sleeping && !display_sleeping) {
+            display_sleeping = 1;
+            if (pop_open) {
+                pop_open = 0;
+                pop_mode = POP_MODE_ITEM_STATUS;
+                XUnmapWindow(dpy, pop_win);
+                XFlush(dpy);
+            }
+            qtcar_release(dpy, &qs);
+            touch_close(&tr);
+            fprintf(stderr, "[plaidbox-statusbar] display off / loadshed: entering quiet mode\n");
+            fflush(stderr);
+        } else if (!now_sleeping && display_sleeping) {
+            display_sleeping = 0;
+            last_touch_try_ms = now_ms();
+            touch_open(&tr);
+            g_last_xcomp_try = 0;
+            last_poll_ms = 0;
+            last_ximg_ms = 0;
+            last_render_sig = 0;
+            force_redraw = 1;
+            fprintf(stderr, "[plaidbox-statusbar] display on: resuming active mode\n");
+            fflush(stderr);
+        }
+
+        if (display_sleeping) {
+            struct pollfd spfd;
+            spfd.fd = xfd;
+            spfd.events = POLLIN;
+            spfd.revents = 0;
+            poll(&spfd, 1, 1500);
+            /* Passively drain X11 events (and detect Xorg exit) with zero GPU/Cairo/flock/touch work */
+            while (XPending(dpy) > 0) {
+                XEvent ev;
+                XNextEvent(dpy, &ev);
+            }
+            continue;
+        }
+
         struct pollfd pfds[2];
         int nfds = 0;
         pfds[nfds].fd = xfd; pfds[nfds].events = POLLIN; pfds[nfds].revents = 0; nfds++;
         if (tr.fd >= 0) { pfds[nfds].fd = tr.fd; pfds[nfds].events = POLLIN; pfds[nfds].revents = 0; nfds++; }
 
-        poll(pfds, (nfds_t)nfds, 200);
+        poll(pfds, (nfds_t)nfds, force_redraw ? 0 : 200);
         uint64_t tnow = now_ms();
 
         int tap_x = -1, tap_y = -1, got_tap = 0;
@@ -1989,7 +2158,10 @@ int main(int argc, char **argv) {
             }
         }
 
-        if (tr.fd < 0 && tnow - last_poll_ms >= 2000) touch_open(&tr);
+        if (tr.fd < 0 && tnow - last_touch_try_ms >= 2000) {
+            last_touch_try_ms = tnow;
+            touch_open(&tr);
+        }
         int tx = 0, ty = 0;
         if (touch_poll_tap(&tr, scr_w, scr_h, &tx, &ty)) {
             if ((tnow - last_x11_ms) >= 600) {
@@ -2241,12 +2413,13 @@ int main(int argc, char **argv) {
         }
 
         /* Periodic status, switches, UI prefs, theme & collision-avoidance scan (350ms) */
-        if (tnow - last_poll_ms >= 350) {
+        if (force_redraw || (tnow - last_poll_ms >= 350)) {
             last_poll_ms = tnow;
             load_ui_prefs(&prefs);
             if (g_lang_en != prefs.is_en) {
                 g_lang_en = prefs.is_en;
                 memset(g_item_w_cache, 0, sizeof(g_item_w_cache));
+                force_redraw = 1;
             }
             all_cnt = load_items(all_items, MAX_ITEMS);
             for (int k = 0; k < all_cnt; k++) {
@@ -2262,30 +2435,91 @@ int main(int argc, char **argv) {
             if (item_cnt == 0 && switch_cnt == 0 && !show_cc_fb) {
                 if (pop_open) { pop_open = 0; XUnmapWindow(dpy, pop_win); }
                 if (pill_mapped) { pill_mapped = 0; XUnmapWindow(dpy, pill_win); XFlush(dpy); }
+                last_render_sig = 0;
+                force_redraw = 0;
             } else {
-                PlacementResult pl;
-                scan_topbar_and_place(dpy, root, pill_win, pop_win, &qs, scr_w,
-                                      vis_items, item_cnt, switch_cnt, active_sw, show_cc_fb,
-                                      cur_pill_x, cur_pill_w, pill_mapped, &pl);
-                if (!pl.visible) {
-                    if (pop_open) { pop_open = 0; XUnmapWindow(dpy, pop_win); }
-                    if (pill_mapped) { pill_mapped = 0; XUnmapWindow(dpy, pill_win); XFlush(dpy); }
-                    continue;
+                uint64_t data_sig = 1469598103934665603ULL;
+                data_sig = fnv1a_str(data_sig, prefs.theme_mode);
+                data_sig = fnv1a_i32(data_sig, g_lang_en);
+                data_sig = fnv1a_i32(data_sig, item_cnt);
+                data_sig = fnv1a_i32(data_sig, all_cnt);
+                data_sig = fnv1a_i32(data_sig, switch_cnt);
+                data_sig = fnv1a_i32(data_sig, active_sw);
+                data_sig = fnv1a_i32(data_sig, show_cc_fb);
+                data_sig = fnv1a_i32(data_sig, pop_open);
+                data_sig = fnv1a_i32(data_sig, pop_mode);
+                data_sig = fnv1a_i32(data_sig, sel_item);
+                if (pop_open && pop_mode == POP_MODE_ITEM_KEYPAD) {
+                    data_sig = fnv1a_str(data_sig, edit_nwid);
+                }
+                for (int k = 0; k < all_cnt; k++) {
+                    data_sig = fnv1a_str(data_sig, all_items[k].app_id);
+                    data_sig = fnv1a_str(data_sig, all_items[k].label);
+                    data_sig = fnv1a_str(data_sig, all_items[k].detail);
+                    data_sig = fnv1a_str(data_sig, all_items[k].title);
+                    data_sig = fnv1a_str(data_sig, all_items[k].subtitle);
+                    data_sig = fnv1a_str(data_sig, all_items[k].nwid);
+                    data_sig = fnv1a_str(data_sig, all_items[k].dot);
+                    data_sig = fnv1a_str(data_sig, all_items[k].theme);
+                    data_sig = fnv1a_str(data_sig, all_items[k].display_mode);
+                    data_sig = fnv1a_str(data_sig, all_items[k].anchor);
+                    data_sig = fnv1a_str(data_sig, all_items[k].bg_color);
+                    data_sig = fnv1a_str(data_sig, all_items[k].text_color);
+                    data_sig = fnv1a_str(data_sig, all_items[k].border_color);
+                    data_sig = fnv1a_i32(data_sig, all_items[k].radius);
+                    data_sig = fnv1a_i32(data_sig, all_items[k].show_dot);
+                    data_sig = fnv1a_i32(data_sig, all_items[k].online);
+                    data_sig = fnv1a_i32(data_sig, all_items[k].hidden);
+                }
+                for (int k = 0; k < switch_cnt; k++) {
+                    data_sig = fnv1a_str(data_sig, switches[k].app_id);
+                    data_sig = fnv1a_str(data_sig, switches[k].title);
+                    data_sig = fnv1a_str(data_sig, switches[k].subtitle);
+                    data_sig = fnv1a_i32(data_sig, switches[k].enabled);
                 }
 
-                int veh_day = 1, luma = 223;
-                eff_is_day = resolve_effective_is_day(&prefs, pl.avg_bg, &veh_day, &luma);
-                write_vehicle_theme_if_changed(pl.avg_bg, veh_day, luma);
+                int data_changed = (data_sig != last_data_sig);
+                int need_ximg = force_redraw || !pill_mapped || data_changed ||
+                                (last_ximg_ms == 0) || (tnow - last_ximg_ms >= 1000) ||
+                                (access(OBSTACLE_SIM, F_OK) == 0);
+                int geom_changed = 0;
 
-                if (pill_mapped && abs(pl.x - cur_pill_x) < 6 && pl.w == cur_pill_w) pl.x = cur_pill_x;
-                if (pl.x != cur_pill_x || pl.w != cur_pill_w) {
-                    fprintf(stderr, "[plaidbox-statusbar] layout reflow: x=%d->%d w=%d->%d sw=%d/%d vis=%d/%d theme=%s(%s) mode=%s\n",
-                            cur_pill_x, pl.x, cur_pill_w, pl.w, active_sw, switch_cnt, item_cnt, all_cnt,
-                            prefs.theme_mode, eff_is_day ? "day" : "night",
-                            pl.eff_mode[0] ? pl.eff_mode : "auto");
-                    fflush(stderr);
-                    cur_pill_x = pl.x; cur_pill_w = pl.w;
-                    XMoveResizeWindow(dpy, pill_win, cur_pill_x, PILL_Y, (unsigned int)cur_pill_w, PILL_H);
+                if (need_ximg) {
+                    last_ximg_ms = tnow;
+                    PlacementResult pl;
+                    scan_topbar_and_place(dpy, root, pill_win, pop_win, &qs, scr_w,
+                                          vis_items, item_cnt, switch_cnt, active_sw, show_cc_fb,
+                                          cur_pill_x, cur_pill_w, pill_mapped, &pl);
+                    if (!pl.visible) {
+                        if (pop_open) { pop_open = 0; XUnmapWindow(dpy, pop_win); }
+                        if (pill_mapped) { pill_mapped = 0; XUnmapWindow(dpy, pill_win); XFlush(dpy); }
+                        last_render_sig = 0;
+                        force_redraw = 0;
+                        continue;
+                    }
+
+                    int veh_day = 1, luma = 223;
+                    eff_is_day = resolve_effective_is_day(&prefs, pl.avg_bg, &veh_day, &luma);
+                    write_vehicle_theme_if_changed(pl.avg_bg, veh_day, luma);
+
+                    if (pill_mapped && abs(pl.x - cur_pill_x) < 6 && pl.w == cur_pill_w) pl.x = cur_pill_x;
+                    if (pl.x != cur_pill_x || pl.w != cur_pill_w) {
+                        fprintf(stderr, "[plaidbox-statusbar] layout reflow: x=%d->%d w=%d->%d sw=%d/%d vis=%d/%d theme=%s(%s) mode=%s\n",
+                                cur_pill_x, pl.x, cur_pill_w, pl.w, active_sw, switch_cnt, item_cnt, all_cnt,
+                                prefs.theme_mode, eff_is_day ? "day" : "night",
+                                pl.eff_mode[0] ? pl.eff_mode : "auto");
+                        fflush(stderr);
+                        cur_pill_x = pl.x; cur_pill_w = pl.w;
+                        XMoveResizeWindow(dpy, pill_win, cur_pill_x, PILL_Y, (unsigned int)cur_pill_w, PILL_H);
+                        geom_changed = 1;
+                    }
+                    if (!geom_changed && !data_changed && last_pl.seg_cnt > 0 &&
+                        pl.x == last_pl.x && pl.w == last_pl.w &&
+                        strcmp(pl.eff_mode, last_pl.eff_mode) == 0) {
+                        pl.seg_cnt = last_pl.seg_cnt;
+                        memcpy(pl.segs, last_pl.segs, sizeof(pl.segs));
+                    }
+                    last_pl = pl;
                 }
 
                 /* Resize popover dynamically if switch_cnt or all_cnt changed while open */
@@ -2293,36 +2527,72 @@ int main(int argc, char **argv) {
                     if (pop_mode != POP_MODE_SWITCHES && item_cnt == 0) {
                         pop_open = 0;
                         XUnmapWindow(dpy, pop_win);
+                        geom_changed = 1;
                     } else {
                         int nw = 0, nh = 0;
                         compute_pop_dims(pop_mode, switch_cnt, all_cnt, &nw, &nh);
                         if (nw != cur_pop_w || nh != cur_pop_h) {
                             cur_pop_w = nw; cur_pop_h = nh;
                             XMoveResizeWindow(dpy, pop_win, cur_pop_x, POP_Y, (unsigned int)cur_pop_w, (unsigned int)cur_pop_h);
+                            geom_changed = 1;
                         }
                     }
                 }
 
-                last_pl = pl;
-                if (!pill_mapped) { pill_mapped = 1; XMapRaised(dpy, pill_win); }
-                else XRaiseWindow(dpy, pill_win);
-
-                render_pill(dpy, pill_win, gc, vis, depth, vis_items, item_cnt, switch_cnt, active_sw, show_cc_fb,
-                            &last_pl, eff_is_day, pop_open, pop_mode, sel_item);
-                if (pop_open) {
-                    XRaiseWindow(dpy, pop_win);
-                    const StatusItem *si = (sel_item >= 0 && sel_item < item_cnt) ? &vis_items[sel_item] : NULL;
-                    render_popover(dpy, pop_win, gc, vis, depth, si, all_items, all_cnt, switches, switch_cnt,
-                                   eff_is_day, pop_mode, edit_nwid);
+                uint64_t render_sig = data_sig;
+                render_sig = fnv1a_i32(render_sig, last_pl.x);
+                render_sig = fnv1a_i32(render_sig, last_pl.w);
+                render_sig = fnv1a_i32(render_sig, (int)last_pl.avg_bg);
+                render_sig = fnv1a_i32(render_sig, last_pl.has_underlay);
+                render_sig = fnv1a_str(render_sig, last_pl.eff_mode);
+                render_sig = fnv1a_i32(render_sig, eff_is_day);
+                if (last_pl.has_underlay && last_pl.w > 0) {
+                    int n_px = last_pl.w * PILL_H;
+                    for (int p = 0; p < n_px; p += 19) {
+                        render_sig = fnv1a_i32(render_sig, (int)last_pl.underlay[p]);
+                    }
                 }
-                XFlush(dpy);
+
+                int did_x_work = 0;
+                int newly_mapped = 0;
+                if (!pill_mapped) {
+                    pill_mapped = 1;
+                    XMapRaised(dpy, pill_win);
+                    last_raise_ms = tnow;
+                    newly_mapped = 1;
+                    did_x_work = 1;
+                } else if (force_redraw || geom_changed || (tnow - last_raise_ms >= 5000)) {
+                    XRaiseWindow(dpy, pill_win);
+                    last_raise_ms = tnow;
+                    did_x_work = 1;
+                }
+
+                if (force_redraw || newly_mapped || geom_changed || last_pl.seg_cnt == 0 || render_sig != last_render_sig) {
+                    render_pill(dpy, pill_win, gc, vis, depth, vis_items, item_cnt, switch_cnt, active_sw, show_cc_fb,
+                                &last_pl, eff_is_day, pop_open, pop_mode, sel_item);
+                    if (pop_open) {
+                        XRaiseWindow(dpy, pop_win);
+                        const StatusItem *si = (sel_item >= 0 && sel_item < item_cnt) ? &vis_items[sel_item] : NULL;
+                        render_popover(dpy, pop_win, gc, vis, depth, si, all_items, all_cnt, switches, switch_cnt,
+                                       eff_is_day, pop_mode, edit_nwid);
+                    }
+                    did_x_work = 1;
+                } else if (pop_open && (tnow - last_raise_ms < 50)) {
+                    XRaiseWindow(dpy, pop_win);
+                    did_x_work = 1;
+                }
+
+                if (did_x_work) XFlush(dpy);
+                last_data_sig = data_sig;
+                last_render_sig = render_sig;
+                force_redraw = 0;
             }
         }
     }
 
     mark_lifecycle_transition();
     qtcar_release(dpy, &qs);
-    if (tr.fd >= 0) close(tr.fd);
+    touch_close(&tr);
     XFreeGC(dpy, gc);
     XDestroyWindow(dpy, pop_win);
     XDestroyWindow(dpy, pill_win);
