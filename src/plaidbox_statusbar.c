@@ -191,6 +191,7 @@ typedef struct {
     char resolved_language[16];
     int is_en;
     int privacy_hide_all;
+    int hide_switch_center;
     char hidden_ids[16][64];
     int hidden_cnt;
 } UiPrefs;
@@ -865,6 +866,7 @@ static void load_ui_prefs(UiPrefs *out) {
                 snprintf(out->resolved_language, sizeof(out->resolved_language), "%s", rlg);
             }
             out->privacy_hide_all = extract_json_bool(buf, "privacy_hide_all_capsules", 0);
+            out->hide_switch_center = extract_json_bool(buf, "hide_switch_center", 0);
 
             const char *p = strstr(buf, "\"hidden_capsules\"");
             if (p) {
@@ -898,6 +900,10 @@ static void load_ui_prefs(UiPrefs *out) {
         if (!env_l || !*env_l) env_l = getenv("LANG");
         out->is_en = (env_l && starts_with_ci(env_l, "en")) ? 1 : 0;
     }
+}
+
+static int show_restore_icon(const UiPrefs *prefs, int switch_cnt, int all_cnt, int item_cnt) {
+    return !prefs->hide_switch_center && switch_cnt == 0 && all_cnt > 0 && item_cnt == 0;
 }
 
 static int is_capsule_hidden(const UiPrefs *p, const char *app_id) {
@@ -2268,7 +2274,7 @@ int main(int argc, char **argv) {
                             spawn_ctl("capsule-visibility", all_items[crow].app_id,
                                       all_items[crow].hidden ? "hide" : "show");
                             item_cnt = filter_visible_items(all_items, all_cnt, vis_items, MAX_ITEMS);
-                            show_cc_fb = (switch_cnt == 0 && all_cnt > 0 && item_cnt == 0) ? 1 : 0;
+                            show_cc_fb = show_restore_icon(&prefs, switch_cnt, all_cnt, item_cnt);
                             render_popover(dpy, pop_win, gc, vis, depth, NULL, all_items, all_cnt, switches, switch_cnt,
                                            eff_is_day, pop_mode, edit_nwid);
                             render_pill(dpy, pill_win, gc, vis, depth, vis_items, item_cnt, switch_cnt, active_sw, show_cc_fb,
@@ -2290,7 +2296,7 @@ int main(int argc, char **argv) {
                             if (strcmp(all_items[k].app_id, hid_id) == 0) all_items[k].hidden = 1;
                         }
                         item_cnt = filter_visible_items(all_items, all_cnt, vis_items, MAX_ITEMS);
-                        show_cc_fb = (switch_cnt == 0 && all_cnt > 0 && item_cnt == 0) ? 1 : 0;
+                        show_cc_fb = show_restore_icon(&prefs, switch_cnt, all_cnt, item_cnt);
                         pop_open = 0;
                         pop_mode = POP_MODE_ITEM_STATUS;
                         XUnmapWindow(dpy, pop_win);
@@ -2426,10 +2432,11 @@ int main(int argc, char **argv) {
                 all_items[k].hidden = is_capsule_hidden(&prefs, all_items[k].app_id);
             }
             item_cnt = filter_visible_items(all_items, all_cnt, vis_items, MAX_ITEMS);
-            switch_cnt = load_switches(switches, MAX_SWITCHES);
+            /* Only filter the X11 view. The store still manages all switches and capsules. */
+            switch_cnt = prefs.hide_switch_center ? 0 : load_switches(switches, MAX_SWITCHES);
             active_sw = 0;
             for (int k = 0; k < switch_cnt; k++) if (switches[k].enabled) active_sw++;
-            show_cc_fb = (switch_cnt == 0 && all_cnt > 0 && item_cnt == 0) ? 1 : 0;
+            show_cc_fb = show_restore_icon(&prefs, switch_cnt, all_cnt, item_cnt);
             if (sel_item >= item_cnt) sel_item = 0;
 
             if (item_cnt == 0 && switch_cnt == 0 && !show_cc_fb) {
@@ -2524,7 +2531,7 @@ int main(int argc, char **argv) {
 
                 /* Resize popover dynamically if switch_cnt or all_cnt changed while open */
                 if (pop_open) {
-                    if (pop_mode != POP_MODE_SWITCHES && item_cnt == 0) {
+                    if (pop_mode == POP_MODE_SWITCHES ? prefs.hide_switch_center : item_cnt == 0) {
                         pop_open = 0;
                         XUnmapWindow(dpy, pop_win);
                         geom_changed = 1;

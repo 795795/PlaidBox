@@ -574,7 +574,7 @@ ensure_dirs() {
         printf '{"ok":true,"action":"none","rolled_back":false}\n' > "$LAST_UPD_FILE"
     fi
     if [ ! -s "$UI_PREFS_FILE" ] || ! jq -e 'type == "object"' "$UI_PREFS_FILE" >/dev/null 2>&1; then
-        printf '{"theme_mode":"auto","language":"auto","resolved_language":"zh-CN","privacy_hide_all_capsules":false,"hidden_capsules":[],"error_report_enabled":false,"auto_self_update":true}\n' > "$UI_PREFS_FILE"
+        printf '{"theme_mode":"auto","language":"auto","resolved_language":"zh-CN","privacy_hide_all_capsules":false,"hide_switch_center":false,"hidden_capsules":[],"error_report_enabled":false,"auto_self_update":true}\n' > "$UI_PREFS_FILE"
     fi
     if [ ! -s "$RUN_UI_PREFS" ] || [ "$UI_PREFS_FILE" -nt "$RUN_UI_PREFS" ]; then
         cp -f "$UI_PREFS_FILE" "${RUN_UI_PREFS}.tmp.$$" 2>/dev/null && chmod 644 "${RUN_UI_PREFS}.tmp.$$" && mv -f "${RUN_UI_PREFS}.tmp.$$" "$RUN_UI_PREFS" || true
@@ -1374,7 +1374,7 @@ sync_ui_prefs_to_run() {
 }
 
 get_ui_theme_json() {
-    local prefs='{"theme_mode":"auto","language":"auto","resolved_language":"zh-CN","privacy_hide_all_capsules":false,"hidden_capsules":[],"error_report_enabled":false,"auto_self_update":true}'
+    local prefs='{"theme_mode":"auto","language":"auto","resolved_language":"zh-CN","privacy_hide_all_capsules":false,"hide_switch_center":false,"hidden_capsules":[],"error_report_enabled":false,"auto_self_update":true}'
     if [ -f "$UI_PREFS_FILE" ]; then prefs="$(cat "$UI_PREFS_FILE" 2>/dev/null || echo "$prefs")"; fi
     local vtheme='{"vehicle_theme":"day","is_day":true,"luma":223,"bg_hex":"#dfe0df","source":"default"}'
     if [ -f "$RUN_UI_THEME" ]; then vtheme="$(cat "$RUN_UI_THEME" 2>/dev/null || echo "$vtheme")"; fi
@@ -1394,6 +1394,7 @@ get_ui_theme_json() {
             luma: ($v.luma // 223),
             bg_hex: ($v.bg_hex // "#dfe0df"),
             privacy_hide_all_capsules: ($p.privacy_hide_all_capsules == true),
+            hide_switch_center: ($p.hide_switch_center == true),
             hidden_capsules: ($p.hidden_capsules // []),
             error_report_enabled: ($p.error_report_enabled == true),
             auto_self_update: (if $p.auto_self_update == false then false else true end)
@@ -2178,6 +2179,8 @@ cmd_prefs_set() {
     local req="${1:-}"
     [ -f "$req" ] || die_json 1 "缺少偏好设置参数"
     local has_tm tm has_ha ha has_er er has_asu asu has_lang lang has_rlang rlang
+    local hide_switch_center
+    hide_switch_center="$(jq -r 'if has("hide_switch_center") then (.hide_switch_center == true) else empty end' "$req")"
     has_tm="$(jq -r 'has("theme_mode")' "$req")"
     has_ha="$(jq -r 'has("privacy_hide_all_capsules")' "$req")"
     has_er="$(jq -r 'has("error_report_enabled")' "$req")"
@@ -2216,6 +2219,9 @@ cmd_prefs_set() {
     if [ "$has_ha" = "true" ]; then
         ha="$(jq -r 'if .privacy_hide_all_capsules == true then "true" else "false" end' "$req")"
         jq --argjson h "$ha" '.privacy_hide_all_capsules = $h' "$tmp" > "${tmp}.2" && mv -f "${tmp}.2" "$tmp"
+    fi
+    if [ -n "$hide_switch_center" ]; then
+        jq --argjson hide "$hide_switch_center" '.hide_switch_center = $hide' "$tmp" > "${tmp}.2" && mv -f "${tmp}.2" "$tmp"
     fi
     if [ "$has_er" = "true" ]; then
         er="$(jq -r 'if .error_report_enabled == true then "true" else "false" end' "$req")"

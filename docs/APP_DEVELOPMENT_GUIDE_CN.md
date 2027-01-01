@@ -252,6 +252,8 @@ ws.onmessage = (event) => {
 
 ### 6.2 快捷开关中心协议 (`/run/appstore/switches/<app_id>.json` & `backend/helper.sh`)
 
+用户可在商店「开关台」关闭「显示顶栏快捷开关入口」。这会同时隐藏顶栏入口和胶囊恢复图标，保留插件状态、后台服务和各胶囊的显隐设置。用户仍可在「开关台」操作插件、恢复胶囊或重新显示入口。旧配置默认显示入口。
+
 声明 `"switch"` 形态后，在 `backend/helper.sh` 中实现以下子命令即可同时接入**屏幕顶栏 `[≡ 开关 N/M]` 控制中心**与**商店「开关台」**：
 
 - `switch-status`：检测当前服务/开关实际状态，并原子写出 `/run/appstore/switches/<app_id>.json`：

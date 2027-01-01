@@ -836,17 +836,20 @@ const I18N_DICT = {
     'storage.orphans': '已卸载应用遗留数据 ({n})',
     'storage.opt_rollbacks': '同时清空全部应用 N-1 回滚快照 ({sz})',
     'storage.opt_orphans': '同时清除已卸载应用遗留数据 ({sz})',
-    'sw.hero_sync': '顶栏快捷控制中心同步 · {a}/{t} 已开启',
+    'sw.hero_sync': '快捷开关 · {a}/{t} 已开启',
     'sw.hero_cap': '顶栏胶囊显隐 · {v}/{t} 显示中',
     'sw.hero_title': 'PlaidBox 快捷开关台 & 顶栏隐私显隐',
-    'sw.hero_desc': '支持按单胶囊或一键隐身隐藏顶栏 ZeroTier IP / CPU 胶囊（后台服务持续运行不断网），亦可在顶栏胶囊弹窗右上角点击「隐藏胶囊」或在「开关」控制中心随时恢复。',
+    'sw.hero_desc': '可单独隐藏顶栏快捷开关和状态胶囊，后台服务继续运行。随时回到「开关台」即可恢复显示。',
+    'sw.show_center': '显示顶栏快捷开关入口',
+    'sw.center_desc': '关闭后也会隐藏胶囊恢复图标。仍可在这里控制插件和恢复胶囊。',
+    'sw.center_error': '无法保存顶栏快捷开关设置，请稍后重试。',
     'sw.cap_sec': '顶栏状态胶囊与隐私显隐 ({v}/{t} 显示)',
     'sw.show_all': '恢复全部胶囊显示',
     'sw.hide_all': '一键隐私隐藏全部胶囊',
     'sw.cap_shown': '顶栏显示中',
     'sw.cap_hidden': '已隐私隐藏',
     'sw.cap_shown_desc': '乘客可见状态：点击右侧开关或顶栏胶囊面板右上角「隐藏胶囊」即可临时隐身（不中断后台服务）',
-    'sw.cap_hidden_desc': '已从屏幕顶部隐藏；后台服务正常运行，轻触右侧开关或在顶栏「开关」下拉中心即可一键恢复',
+    'sw.cap_hidden_desc': '已从顶栏隐藏，后台服务正常运行。轻触右侧开关即可恢复。',
     'sw.cap_empty': '当前暂无运行中的顶栏状态胶囊',
     'sw.sec': '快捷开关组件 ({a}/{t} 已开启)',
     'sw.empty': '当前暂未安装带「快捷开关」形态的插件，可从下方一键安装免图标开关组件！',
@@ -1190,17 +1193,20 @@ const I18N_DICT = {
     'storage.orphans': 'Orphan App Data ({n})',
     'storage.opt_rollbacks': 'Also clear all app N-1 rollback snapshots ({sz})',
     'storage.opt_orphans': 'Also remove uninstalled app leftover data ({sz})',
-    'sw.hero_sync': 'Top-Bar Quick Switches Synced · {a}/{t} ON',
+    'sw.hero_sync': 'Quick Switches · {a}/{t} ON',
     'sw.hero_cap': 'Top-Bar Capsules · {v}/{t} Visible',
     'sw.hero_title': 'Quick Switches & Top-Bar Capsule Privacy',
-    'sw.hero_desc': 'Hide individual or all top-bar status capsules (ZeroTier IP / CPU HUD) for passenger privacy without stopping background services.',
+    'sw.hero_desc': 'Hide Quick Switches and status capsules independently while services keep running. Return to Switches to show them again.',
+    'sw.show_center': 'Show Quick Switches on the top bar',
+    'sw.center_desc': 'Turning this off also hides the restore icon. You can still control plugins and restore capsules here.',
+    'sw.center_error': 'Could not save the Quick Switches setting. Please try again.',
     'sw.cap_sec': 'Top-Bar Capsules & Privacy ({v}/{t} Visible)',
     'sw.show_all': 'Show All Capsules',
     'sw.hide_all': 'Hide All Capsules',
     'sw.cap_shown': 'Visible',
     'sw.cap_hidden': 'Hidden',
     'sw.cap_shown_desc': 'Visible on top bar: toggle here or tap "Hide" inside the capsule popover (background service keeps running).',
-    'sw.cap_hidden_desc': 'Hidden from top bar while service stays active. Toggle here or via the top-bar Quick Switch popover to restore.',
+    'sw.cap_hidden_desc': 'Hidden from the top bar while the service stays active. Use the toggle on the right to restore it.',
     'sw.cap_empty': 'No active top-bar capsules right now.',
     'sw.sec': 'Quick Switch Plugins ({a}/{t} ON)',
     'sw.empty': 'No Quick Switch plugins installed yet. Install one below with zero UI reload!',
@@ -2301,6 +2307,29 @@ async function cycleThemeMode() {
   }
 }
 
+async function setSwitchCenterHidden(hidden) {
+  if (state.savingSwitchCenter) return;
+  state.savingSwitchCenter = true;
+  try {
+    const res = await apiFetch('/api/v2/prefs/set', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ hide_switch_center: hidden })
+    });
+    if (res.ok && res.ui_theme && res.ui_theme.hide_switch_center === hidden) {
+      state.status.ui_theme.hide_switch_center = hidden;
+      if (state.tab === 'switches') render();
+      toast(res.message, 2500);
+    } else {
+      toast(t('sw.center_error'), 3000);
+    }
+  } catch (e) {
+    toast(t('sw.center_error'), 3000);
+  } finally {
+    state.savingSwitchCenter = false;
+  }
+}
+
 async function toggleCapsuleVisibility(appId, action = 'toggle') {
   try {
     const res = await apiFetch('/api/v2/statusbar/visibility', {
@@ -2466,6 +2495,7 @@ function render() {
   if (state.tab === 'switches') {
     const sws = state.switches || [];
     const activeCnt = sws.filter(x => x.enabled).length;
+    const centerHidden = state.status && state.status.ui_theme && state.status.ui_theme.hide_switch_center;
     const sb = state.statusbar || { items: [], privacy_hide_all: false };
     const sbItems = sb.items || [];
     const hiddenCnt = sbItems.filter(x => x.hidden).length;
@@ -2539,6 +2569,18 @@ function render() {
           <p class="hero-desc" style="margin-bottom:0;">${esc(t('sw.hero_desc'))}</p>
         </div>
       </div>
+      ${typeof centerHidden === 'boolean' ? `
+        <div class="sw-row ${centerHidden ? '' : 'active'}" style="margin-bottom:22px;">
+          <div>
+            <b id="switchCenterLabel">${esc(t('sw.show_center'))}</b>
+            <div style="font-size:13px;color:var(--muted);margin-top:5px;">${esc(t('sw.center_desc'))}</div>
+          </div>
+          <button class="sw-toggle ${centerHidden ? '' : 'on'}" role="switch"
+                  aria-checked="${!centerHidden}" aria-labelledby="switchCenterLabel"
+                  onclick="setSwitchCenterHidden(${!centerHidden})">
+            <span class="sw-knob"></span>
+          </button>
+        </div>` : ''}
       <div class="section-bar">
         <h2>${esc(t('sw.cap_sec', { v: sbItems.length - hiddenCnt, t: sbItems.length }))}</h2>
         ${sbItems.length ? `<button class="btn ${allHidden ? 'btn-green' : 'btn-amber'} btn-sm" onclick="toggleHideAllCapsules(${!allHidden})">${esc(allHidden ? t('sw.show_all') : t('sw.hide_all'))}</button>` : ''}
