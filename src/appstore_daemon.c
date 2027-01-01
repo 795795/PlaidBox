@@ -44,7 +44,7 @@
 #include <unistd.h>
 
 #ifndef APPSTORE_VERSION
-#define APPSTORE_VERSION "2.10.0"
+#define APPSTORE_VERSION "2.10.1"
 #endif
 
 #define LIFECYCLE_TRANSITION_FILE "/run/appstore/lifecycle.transition"
@@ -352,7 +352,14 @@ static void sync_release_scripts_if_needed(void) {
  * Holds PR_SET_CHILD_SUBREAPER=1 under runsv plaidbox so NO PlaidBox daemon or L4 companion
  * service (zerotier-one, tailscaled, carplay-d, cockpit-d, sshd, statusbar) EVER reparents to PID 1
  * and therefore NEVER gets killed by Tesla's /sbin/runmode_helper orphaned_pids sweep. */
+static void ensure_run_appstore_dir(void) {
+    umask(0022);
+    (void)mkdir("/run/appstore", 0755);
+    (void)chmod("/run/appstore", 0755);
+}
+
 static int run_subreaper_supervisor(const char *self_argv0) {
+    umask(0022);
     signal(SIGTERM, handle_sup_sig);
     signal(SIGINT, handle_sup_sig);
     signal(SIGPIPE, SIG_IGN);
@@ -364,7 +371,7 @@ static int run_subreaper_supervisor(const char *self_argv0) {
     }
 #endif
 
-    mkdir("/run/appstore", 0755);
+    ensure_run_appstore_dir();
     int lock_fd = open("/run/appstore/supervisor.lock", O_RDWR | O_CREAT | O_CLOEXEC, 0644);
     int lock_ok = 0;
     if (lock_fd >= 0) {
@@ -1973,6 +1980,28 @@ static int run_self_test(void) {
         fprintf(stderr, "SELF_TEST_FAIL unreadable %s\n", CTL_SCRIPT);
         return 1;
     }
+    /* Regression check: ensure umask 0077 + explicit chmod 0755 leaves traversal dir at 0755 */
+    {
+        char td[] = "/tmp/pb-perm-chk.XXXXXX";
+        if (!mkdtemp(td)) {
+            fprintf(stderr, "SELF_TEST_FAIL mkdtemp(): %s\n", strerror(errno));
+            return 1;
+        }
+        char sub[128];
+        snprintf(sub, sizeof(sub), "%s/run", td);
+        mode_t old_um = umask(0077);
+        int mrc = mkdir(sub, 0755);
+        int crc = (mrc == 0) ? chmod(sub, 0755) : -1;
+        umask(old_um);
+        struct stat st;
+        int ok = (mrc == 0 && crc == 0 && stat(sub, &st) == 0 && ((st.st_mode & 0777) == 0755));
+        (void)rmdir(sub);
+        (void)rmdir(td);
+        if (!ok) {
+            fprintf(stderr, "SELF_TEST_FAIL traversal dir perm check failed\n");
+            return 1;
+        }
+    }
     printf("SELF_TEST_OK %s\n", APPSTORE_VERSION);
     return 0;
 }
@@ -2035,7 +2064,7 @@ int main(int argc, char **argv) {
     sync_release_scripts_if_needed();
 
     /* Kernel-enforced single-instance lock (O_CLOEXEC keeps child commands clean) */
-    mkdir("/run/appstore", 0755);
+    ensure_run_appstore_dir();
     int daemon_lock_fd = open("/run/appstore/daemon.lock", O_RDWR | O_CREAT | O_CLOEXEC, 0644);
     if (daemon_lock_fd < 0 || flock(daemon_lock_fd, LOCK_EX | LOCK_NB) < 0) {
         fprintf(stderr, "[appstore-daemon] another instance already holds /run/appstore/daemon.lock; exiting\n");

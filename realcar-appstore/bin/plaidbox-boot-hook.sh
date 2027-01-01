@@ -1,10 +1,11 @@
 #!/bin/bash
-# PlaidBox v2.10.0 Zero-Patch Real-Car Boot Autostart & Offline Reactivation Hook
+# PlaidBox v2.10.1 Zero-Patch Real-Car Boot Autostart & Offline Reactivation Hook
 # Safe to invoke from /etc/rc.local, cron @reboot, USB recovery, SSH shortcut, or custom boot script.
 # Always escapes restricted cgroups first, honors USB PLAIDBOX_SAFE_MODE / PLAIDBOX_RESET,
 # verifies actual mount status before showing success popups, and propagates honest exit codes.
 # Optional flags: --popup, --force, --reload
 set -Eeuo pipefail
+umask 0022
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
 STORE_DIR="${APPSTORE_DIR:-/opt/games/usr/appstore}"
 LOG="/var/log/appstore-boot.log"
@@ -55,7 +56,7 @@ else
     /bin/bash "$STORE_DIR/bin/appstore-ctl.sh" boot-enable || rc=$?
 fi
 
-CUR_VER="$(cat "$STORE_DIR/current_version" 2>/dev/null | tr -d ' \r\n' || echo "2.10.0")"
+CUR_VER="$(cat "$STORE_DIR/current_version" 2>/dev/null | tr -d ' \r\n' || echo "2.10.1")"
 NOW_MOUNTED=0
 if awk '$2 == "/usr/tesla/UI/assets/web-apps" {found=1} END {exit !found}' /proc/mounts 2>/dev/null; then
     NOW_MOUNTED=1

@@ -38,7 +38,7 @@
 #include <unistd.h>
 
 #ifndef APPSTORE_VERSION
-#define APPSTORE_VERSION "2.10.0"
+#define APPSTORE_VERSION "2.10.1"
 #endif
 
 #define LIFECYCLE_TRANSITION_FILE "/run/appstore/lifecycle.transition"
@@ -1822,7 +1822,9 @@ int main(int argc, char **argv) {
     escape_restricted_cgroup_and_oom(-400);
 
     /* Kernel-enforced single-instance flock (O_CLOEXEC prevents child inheritance) */
+    umask(0022);
     mkdir("/run/appstore", 0755);
+    (void)chmod("/run/appstore", 0755);
     int sb_lock_fd = open("/run/appstore/statusbar.lock", O_RDWR | O_CREAT | O_CLOEXEC, 0644);
     if (sb_lock_fd < 0 || flock(sb_lock_fd, LOCK_EX | LOCK_NB) < 0) {
         fprintf(stderr, "[plaidbox-statusbar] another instance already holds /run/appstore/statusbar.lock; exiting\n");
@@ -1841,6 +1843,7 @@ int main(int argc, char **argv) {
     }
 
     mkdir("/run/appstore/fontcache", 0755);
+    (void)chmod("/run/appstore/fontcache", 0755);
     setenv("XDG_CACHE_HOME", "/run/appstore/fontcache", 1);
     {
         static const char fc_xml[] =

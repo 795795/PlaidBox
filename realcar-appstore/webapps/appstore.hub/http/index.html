@@ -564,7 +564,7 @@
     <header class="topbar">
       <div class="top-left">
         <span class="top-title" data-i18n="top.title">PlaidBox 应用商店</span>
-        <span class="ver-chip mono" id="verChip">v2.10.0</span>
+        <span class="ver-chip mono" id="verChip">v2.10.1</span>
         <span class="status-pill"><span class="dot" id="daemonDot"></span><span id="daemonTxt" data-i18n="top.connecting">连接中...</span></span>
         <span class="status-pill mono" id="profilePill" onclick="switchTab('dev')" style="cursor:pointer;" data-i18n-title="top.profile_tip" title="点击进入兼容模拟台与硬件画像" data-i18n="top.probing">探测车机画像...</span>
       </div>
@@ -669,7 +669,7 @@
     <h2 id="forceGateTitle" style="margin:0 0 8px;font-size:22px;font-weight:900;" data-i18n="fgate.default_title">PlaidBox 应用商店强制安全更新</h2>
     <p id="forceGateReason" style="margin:0 0 14px;font-size:13.5px;color:#cbd5e1;line-height:1.6;"></p>
     <div style="padding:14px 16px;border-radius:16px;background:rgba(255,255,255,0.05);border:1px solid rgba(148,163,184,0.22);font-size:13px;line-height:1.7;">
-      <div><span data-i18n="fgate.ver_change">版本变更：</span><b class="mono" id="forceGateVer">v2.9.9 → v2.10.0</b></div>
+      <div><span data-i18n="fgate.ver_change">版本变更：</span><b class="mono" id="forceGateVer">v2.10.0 → v2.10.1</b></div>
       <div id="forceGateNotes" style="color:#94a3b8;margin-top:4px;"></div>
     </div>
     <div id="forceUpdProgress" class="mono" style="margin-top:12px;min-height:20px;font-size:12.5px;color:#93c5fd;"></div>
@@ -1930,7 +1930,7 @@ function updateHeaderFromStatus(st) {
     }
     if (st.vehicle_profile) state.vehicleProfile = st.vehicle_profile;
     if (st.autostart) state.autostart = st.autostart;
-    document.getElementById('verChip').textContent = 'v' + (st.version || '2.10.0');
+    document.getElementById('verChip').textContent = 'v' + (st.version || '2.10.1');
     document.getElementById('daemonDot').className = 'dot ok';
     document.getElementById('daemonTxt').textContent = t('top.mounts', { n: st.active_mounts ? st.active_mounts.length : 0 });
     if (typeof st.error_report_enabled === 'boolean') {
@@ -2010,7 +2010,7 @@ function updateHeaderFromStatus(st) {
     return true;
   }
   state._failStreak = (state._failStreak || 0) + 1;
-  const knownVer = (state.status && state.status.version) || '2.10.0';
+  const knownVer = (state.status && state.status.version) || '2.10.1';
   document.getElementById('verChip').textContent = 'v' + knownVer;
   if (state._failStreak === 2 && state.wasOnline && state.errorReportEnabled) {
     state._offlineIncidentQueued = true;
@@ -2999,7 +2999,7 @@ function renderDrawer() {
 
   const needStoreUpd = Boolean(selVerObj.store_upgrade_required || (selVer === a.version && a.store_upgrade_required));
   const minStoreVer = selVerObj.min_store_version || a.min_store_version || '';
-  const curStoreVer = (state.status && state.status.version) || '2.10.0';
+  const curStoreVer = (state.status && state.status.version) || '2.10.1';
   const storeReqBox = needStoreUpd
     ? `<div class="store-req-box">
          <b>${esc(t('drawer.need_store_title'))}</b><br>
@@ -3866,7 +3866,7 @@ function openUpdateModal() {
   let html = `
     ${renderLangSelectorHtml()}
     <div style="padding:14px;border-radius:16px;background:rgba(255,255,255,0.04);border:1px solid var(--border);font-size:13px;line-height:1.7;">
-      <div>${esc(t('upd.cur_ver'))}<b class="mono">v${esc(st.version || '2.10.0')}</b>${esc(t('upd.daemon_ver', { v: st.daemon_version || st.version || '2.10.0' }))}</div>
+      <div>${esc(t('upd.cur_ver'))}<b class="mono">v${esc(st.version || '2.10.1')}</b>${esc(t('upd.daemon_ver', { v: st.daemon_version || st.version || '2.10.1' }))}</div>
       <div>${esc(t('upd.prev_ver'))}<b class="mono">${st.previous_version ? ('v' + esc(st.previous_version)) : esc(t('common.none'))}</b></div>
       <div>${esc(t('upd.guarantees'))}</div>
       ${last.rolled_back ? `<div style="color:#fca5a5;margin-top:6px;">${esc(t('upd.rolled_back', { r: last.reason || '' }))}</div>` : ''}

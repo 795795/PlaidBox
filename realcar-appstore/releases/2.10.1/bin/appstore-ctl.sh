@@ -14,6 +14,7 @@
 #   - Atomic A/B Hot Self-Upgrade with pre-flight --self-test & watchdog auto-rollback
 
 set -Eeuo pipefail
+umask 0022
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${PATH:-}"
 
 # Pure-pipe jq wrapper for Tesla OS AppArmor (`usr.bin.jq` allows only anonymous
@@ -230,12 +231,13 @@ jq() {
 }
 
 STORE_DIR="${APPSTORE_DIR:-/opt/games/usr/appstore}"
-CUR_VER="$(cat "$STORE_DIR/current_version" 2>/dev/null | tr -d ' \r\n' || echo "2.10.0")"
+CUR_VER="$(cat "$STORE_DIR/current_version" 2>/dev/null | tr -d ' \r\n' || echo "2.10.1")"
 REL_DIR="$STORE_DIR/releases/$CUR_VER"
 RUN_DIR="/run/appstore"
 
 mark_lifecycle_transition() {
     mkdir -p "$RUN_DIR" 2>/dev/null || true
+    chmod 755 "$RUN_DIR" 2>/dev/null || true
     : > "$RUN_DIR/lifecycle.transition" 2>/dev/null || true
 }
 
@@ -267,6 +269,7 @@ run_pipe_cmd_bounded_timeout() {
     local sec="$1" out_var="$2" rc_var="$3"
     shift 3
     mkdir -p "$RUN_DIR" 2>/dev/null || true
+    chmod 755 "$RUN_DIR" 2>/dev/null || true
     find "$RUN_DIR" -maxdepth 1 -name 'pipe.out.*' -mmin +5 -delete 2>/dev/null || true
     local tmpf sentinel _rc=0 _out=""
     tmpf="$(mktemp "$RUN_DIR/pipe.out.XXXXXX")"
@@ -379,6 +382,7 @@ escape_restricted_cgroup() {
 try_acquire_or_heal_flock() {
     local lock_path="$1" fd_num="$2" ctl_glob="$3"
     mkdir -p "$RUN_DIR"
+    chmod 755 "$RUN_DIR" 2>/dev/null || true
     exec 6>"$RUN_DIR/.lock-heal.mutex"
     if ! flock -x -w 5 6; then
         exec 6>&-
@@ -425,6 +429,7 @@ try_acquire_or_heal_flock() {
 acquire_state_lock() {
     if [ "${APPSTORE_LOCK_HELD:-0}" = "1" ]; then return 0; fi
     mkdir -p "$RUN_DIR"
+    chmod 755 "$RUN_DIR" 2>/dev/null || true
     exec 9>"$STATE_LOCK"
     if flock -x -n 9; then
         export APPSTORE_LOCK_HELD=1
@@ -501,8 +506,32 @@ official_pubkey_fp() {
     fi
 }
 
+enforce_runtime_dir_perms() {
+    [ -d "$RUN_DIR" ] && [ ! -L "$RUN_DIR" ] || return 0
+    chmod 755 "$RUN_DIR" 2>/dev/null || true
+    local d
+    for d in "$RUN_DIR/bin" "$RUN_DIR/stock" "$RUN_DIR/stock/web-apps" "$RUN_DIR/stock/sandbox-vars" \
+             "$RUN_DIR/merged-webapps" "$RUN_DIR/sandbox-vars" "$RUN_DIR/services" \
+             "$STATUSBAR_DIR" "$SWITCHES_DIR" "$RUN_DIR/fontcache" \
+             "$RUN_DIR/sv" "$RUN_DIR/sv/plaidbox" "$RUN_DIR/run-modes"; do
+        [ -d "$d" ] && [ ! -L "$d" ] && chmod 755 "$d" 2>/dev/null || true
+    done
+    if [ -d "$RUN_DIR/run-modes" ] && [ ! -L "$RUN_DIR/run-modes" ]; then
+        local md
+        for md in "$RUN_DIR/run-modes"/*; do
+            [ -d "$md" ] && [ ! -L "$md" ] && chmod 755 "$md" 2>/dev/null || true
+        done
+    fi
+    # Keep root-only job/pairing staging paths strictly non-world-readable
+    [ -d "$JOBS_DIR" ] && [ ! -L "$JOBS_DIR" ] && chmod 700 "$JOBS_DIR" 2>/dev/null || true
+    [ -f "$PAIR_PENDING_FILE" ] && [ ! -L "$PAIR_PENDING_FILE" ] && chmod 600 "$PAIR_PENDING_FILE" 2>/dev/null || true
+    [ -f "$RUN_DIR/pair-upload.tpkg.tar.gz" ] && [ ! -L "$RUN_DIR/pair-upload.tpkg.tar.gz" ] && chmod 600 "$RUN_DIR/pair-upload.tpkg.tar.gz" 2>/dev/null || true
+}
+
 ensure_dirs() {
     local mode="${1:-full}"
+    # Heal any pre-existing 0700 tmpfs directories BEFORE fast-path return (fixes live hot-upgrade from <=v2.10.0)
+    enforce_runtime_dir_perms
     if [ "$mode" = "fast" ] && [ -f "$RUN_DIR/.dirs_ready" ] && \
        [ -s "$INSTALLED_FILE" ] && [ -s "$SOURCES_FILE" ] && [ -s "$AUTOSTART_FILE" ] && \
        [ -s "$UI_PREFS_FILE" ] && [ -s "$LAST_UPD_FILE" ]; then
@@ -511,7 +540,9 @@ ensure_dirs() {
     mkdir -p "$STORE_DIR" "$STATE_DIR" "$CACHE_DIR/repos" "$CACHE_DIR/icons" "$CACHE_DIR/pkgs" \
              "$KEYS_DIR" "$WEBAPPS_DIR" "$SERVICES_DIR" "$ROLLBACK_DIR" "$STORE_DIR/staging" \
              "$RUN_DIR" "$RUN_DIR/bin" "$RUN_DIR/stock" "$RUN_DIR/merged-webapps" \
-             "$RUN_DIR/sandbox-vars" "$RUN_DIR/services" "$JOBS_DIR" "$STATUSBAR_DIR" "$SWITCHES_DIR"
+             "$RUN_DIR/sandbox-vars" "$RUN_DIR/services" "$STATUSBAR_DIR" "$SWITCHES_DIR"
+    mkdir -m 700 -p "$JOBS_DIR"
+    chmod 700 "$JOBS_DIR" 2>/dev/null || true
 
     if [ ! -f "$KEYS_DIR/official.pub" ] && [ -f "$REL_DIR/keys/official.pub" ]; then
         cp -f "$REL_DIR/keys/official.pub" "$KEYS_DIR/official.pub"
@@ -636,6 +667,7 @@ EOF
             .sources |= map(if .id == "geek-community" then . + {last_sync:$ts, last_status:"ok (离线内置验签源)", sync_mode:"local-fallback"} else . end)
         ' "$SOURCES_FILE" > "$tmp" && mv -f "$tmp" "$SOURCES_FILE"
     fi
+    enforce_runtime_dir_perms
     touch "$RUN_DIR/.dirs_ready" 2>/dev/null || true
 }
 
@@ -731,7 +763,7 @@ plaidbox_client_hdr() {
             fwv="$(echo "$vp" | jq -r '.firmware_version // "unknown"' 2>/dev/null || echo unknown)"
         fi
     fi
-    printf 'X-PlaidBox-Client: PlaidBox/%s; platform=%s; model=%s; fw=%s' "${CUR_VER:-2.10.0}" "$plat" "$vmod" "$fwv"
+    printf 'X-PlaidBox-Client: PlaidBox/%s; platform=%s; model=%s; fw=%s' "${CUR_VER:-2.10.1}" "$plat" "$vmod" "$fwv"
 }
 
 CF_BEST_IP_CACHE="/run/appstore/cf_best_ip"
@@ -2476,6 +2508,95 @@ cmd_switch_toggle() {
         '{ok:true, app_id:$id, switch:$sw, output:$out, message:("已将 " + $id + " 切换为" + $st)}'
 }
 
+_probe_nonroot_svc_chdir() {
+    local rsv_dir="$1" probe_user="$2" probe_svc="$3"
+    local cur_real d perm
+    cur_real="$(readlink -f "$rsv_dir/current" 2>/dev/null || true)"
+    for d in "$RUN_DIR" "$RUN_DIR/run-modes" "$cur_real"; do
+        [ -n "$d" ] && [ -d "$d" ] && [ ! -L "$d" ] || return 1
+        perm="$(stat -c '%a' "$d" 2>/dev/null || echo 0)"
+        case "$perm" in
+            [0-7][0-7][0-7]|[0-7][0-7][0-7][0-7]) ;;
+            *) return 1 ;;
+        esac
+        if [ "$(( 8#$perm & 8#005 ))" -ne "$(( 8#005 ))" ]; then
+            return 1
+        fi
+    done
+    if command -v chpst >/dev/null 2>&1 && [ -n "$probe_user" ]; then
+        local target_dir="${probe_svc:-$cur_real}"
+        case "$target_dir" in
+            /*) (cd / && chpst -u "$probe_user" -- /bin/sh -c 'cd "$1" && pwd >/dev/null' _ "$target_dir") >/dev/null 2>&1 || return 1 ;;
+            *)  chpst -u "$probe_user" -- /bin/sh -c 'cd "$1" && pwd >/dev/null' _ "$target_dir" >/dev/null 2>&1 || return 1 ;;
+        esac
+    fi
+    return 0
+}
+
+verify_stock_runit_traversal() {
+    local rsv_dir="${PLAIDBOX_RUNSVDIR_DIR:-/run/runit/runsvdir}"
+    local svc_root="${PLAIDBOX_SERVICE_ROOT:-/service}"
+    [ -L "$rsv_dir/current" ] || return 0
+    local cur_link
+    cur_link="$(readlink "$rsv_dir/current" 2>/dev/null || true)"
+    case "$cur_link" in
+        "$RUN_DIR/run-modes"/*) ;;
+        *) return 0 ;;
+    esac
+
+    local probe_user="" u
+    for u in dashcam tesla nobody; do
+        if awk -F: -v u="$u" '$1 == u {found=1} END {exit !found}' /etc/passwd 2>/dev/null; then
+            probe_user="$u"
+            break
+        fi
+    done
+
+    local probe_svc="" cand real_c cperm
+    for cand in dashcam-front dashcam usbwriter photobooth-fileserver; do
+        if [ -d "$svc_root/$cand" ]; then
+            real_c="$(readlink -f "$svc_root/$cand" 2>/dev/null || true)"
+            cperm="$(stat -c '%a' "$real_c" 2>/dev/null || echo 0)"
+            case "$cperm" in
+                [0-7][0-7][0-7]|[0-7][0-7][0-7][0-7])
+                    if [ "$(( 8#$cperm & 8#001 ))" -eq "$(( 8#001 ))" ]; then
+                        probe_svc="$svc_root/$cand"
+                        break
+                    fi
+                    ;;
+            esac
+        fi
+    done
+    if [ -z "$probe_svc" ] && [ -d "$svc_root" ]; then
+        for cand in "$svc_root"/*; do
+            [ -d "$cand" ] || continue
+            [ "$(basename "$cand")" = "plaidbox" ] && continue
+            real_c="$(readlink -f "$cand" 2>/dev/null || true)"
+            cperm="$(stat -c '%a' "$real_c" 2>/dev/null || echo 0)"
+            case "$cperm" in
+                [0-7][0-7][0-7]|[0-7][0-7][0-7][0-7])
+                    if [ "$(( 8#$cperm & 8#001 ))" -eq "$(( 8#001 ))" ]; then
+                        probe_svc="$cand"
+                        break
+                    fi
+                    ;;
+            esac
+        done
+    fi
+
+    if _probe_nonroot_svc_chdir "$rsv_dir" "$probe_user" "$probe_svc"; then
+        return 0
+    fi
+    enforce_runtime_dir_perms
+    if _probe_nonroot_svc_chdir "$rsv_dir" "$probe_user" "$probe_svc"; then
+        return 0
+    fi
+    echo "[PlaidBox runit-guard] ERROR: non-root /service traversal failed even after chmod 755; restoring stock /etc/sv/run-modes symlinks!" >&2
+    : > "$RUN_DIR/runit.fallback" 2>/dev/null || true
+    teardown_runit_persistence
+    return 1
+}
+
 setup_runit_persistence() {
     local rsv_dir="${PLAIDBOX_RUNSVDIR_DIR:-/run/runit/runsvdir}"
     local modes_src="${PLAIDBOX_RUNMODES_SRC:-/etc/sv/run-modes}"
@@ -2494,10 +2615,13 @@ setup_runit_persistence() {
     fi
 
     mkdir -p "$RUN_DIR/sv/plaidbox" "$RUN_DIR/run-modes"
+    chmod 755 "$RUN_DIR" "$RUN_DIR/sv" "$RUN_DIR/sv/plaidbox" "$RUN_DIR/run-modes" 2>/dev/null || true
     cat > "$RUN_DIR/sv/plaidbox/run.tmp.$$" << 'EOF'
 #!/bin/sh
+umask 0022
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 mkdir -p /run/appstore /run/appstore/bin /var/log
+chmod 755 /run/appstore /run/appstore/bin 2>/dev/null || true
 if [ ! -x /run/appstore/bin/appstore-daemon ] && [ -x /opt/games/usr/appstore/bin/appstore-daemon ]; then
     cp -f /opt/games/usr/appstore/bin/appstore-daemon /run/appstore/bin/appstore-daemon.tmp.$$ 2>/dev/null \
         && chmod 755 /run/appstore/bin/appstore-daemon.tmp.$$ 2>/dev/null \
@@ -2508,20 +2632,40 @@ EOF
     chmod 755 "$RUN_DIR/sv/plaidbox/run.tmp.$$"
     mv -f "$RUN_DIR/sv/plaidbox/run.tmp.$$" "$RUN_DIR/sv/plaidbox/run"
 
-    local orig_def="infotainment" orig_cur="infotainment"
-    if [ -f "$RUN_DIR/runit_orig_default" ]; then
-        orig_def="$(cat "$RUN_DIR/runit_orig_default" 2>/dev/null | tr -d ' \r\n' || echo infotainment)"
-    elif [ -e "$rsv_dir/default" ]; then
-        orig_def="$(basename "$(readlink -f "$rsv_dir/default" 2>/dev/null || echo "$modes_src/infotainment")")"
-        printf '%s\n' "$orig_def" > "$RUN_DIR/runit_orig_default" 2>/dev/null || true
+    local fallback_mode="infotainment"
+    if [ ! -d "$modes_src/$fallback_mode" ]; then
+        local _fm
+        for _fm in "$modes_src"/*; do
+            if [ -d "$_fm" ]; then
+                fallback_mode="$(basename "$_fm")"
+                break
+            fi
+        done
     fi
+
+    local orig_def="" orig_cur=""
+    if [ -f "$RUN_DIR/runit_orig_default" ]; then
+        orig_def="$(cat "$RUN_DIR/runit_orig_default" 2>/dev/null | tr -d ' \r\n' || true)"
+    elif [ -e "$rsv_dir/default" ]; then
+        orig_def="$(basename "$(readlink -f "$rsv_dir/default" 2>/dev/null || echo "$modes_src/$fallback_mode")")"
+    fi
+    case "$orig_def" in
+        ""|"."|".."|*/*) orig_def="$fallback_mode" ;;
+        *) [ -d "$modes_src/$orig_def" ] || orig_def="$fallback_mode" ;;
+    esac
+    printf '%s\n' "$orig_def" > "$RUN_DIR/runit_orig_default" 2>/dev/null || true
+
     if [ -e "$rsv_dir/current" ]; then
         orig_cur="$(basename "$(readlink -f "$rsv_dir/current" 2>/dev/null || echo "$modes_src/$orig_def")")"
-        if [ ! -f "$RUN_DIR/runit_orig_current" ]; then
-            printf '%s\n' "$orig_cur" > "$RUN_DIR/runit_orig_current" 2>/dev/null || true
-        fi
-    else
-        orig_cur="$orig_def"
+    elif [ -f "$RUN_DIR/runit_orig_current" ]; then
+        orig_cur="$(cat "$RUN_DIR/runit_orig_current" 2>/dev/null | tr -d ' \r\n' || true)"
+    fi
+    case "$orig_cur" in
+        ""|"."|".."|*/*) orig_cur="$orig_def" ;;
+        *) [ -d "$modes_src/$orig_cur" ] || orig_cur="$orig_def" ;;
+    esac
+    if [ ! -f "$RUN_DIR/runit_orig_current" ]; then
+        printf '%s\n' "$orig_cur" > "$RUN_DIR/runit_orig_current" 2>/dev/null || true
     fi
 
     local mdir mname
@@ -2530,37 +2674,58 @@ EOF
         mname="$(basename "$mdir")"
         mkdir -p "$RUN_DIR/run-modes/$mname"
         cp -af "$mdir"/. "$RUN_DIR/run-modes/$mname/" 2>/dev/null || true
+        chmod 755 "$RUN_DIR/run-modes/$mname" 2>/dev/null || true
         ln -sfn "$RUN_DIR/sv/plaidbox" "$RUN_DIR/run-modes/$mname/plaidbox"
         ln -sfn "$RUN_DIR/run-modes/$mname" "$rsv_dir/$mname"
     done
 
-    if [ -d "$RUN_DIR/run-modes/$orig_def" ]; then
+    if [ -n "$orig_def" ] && [ -d "$RUN_DIR/run-modes/$orig_def" ]; then
         ln -sfn "$RUN_DIR/run-modes/$orig_def" "$rsv_dir/default"
     fi
-    if [ -d "$RUN_DIR/run-modes/$orig_cur" ]; then
+    if [ -n "$orig_cur" ] && [ -d "$RUN_DIR/run-modes/$orig_cur" ]; then
         ln -sfn "$RUN_DIR/run-modes/$orig_cur" "$rsv_dir/current"
     fi
+    enforce_runtime_dir_perms
+    verify_stock_runit_traversal || true
 }
 
 teardown_runit_persistence() {
     local rsv_dir="${PLAIDBOX_RUNSVDIR_DIR:-/run/runit/runsvdir}"
     local modes_src="${PLAIDBOX_RUNMODES_SRC:-/etc/sv/run-modes}"
     if [ -d "$rsv_dir" ] && [ -d "$modes_src" ]; then
-        local orig_def="infotainment" orig_cur="infotainment"
-        [ -f "$RUN_DIR/runit_orig_default" ] && orig_def="$(cat "$RUN_DIR/runit_orig_default" 2>/dev/null | tr -d ' \r\n' || echo infotainment)"
+        local fallback_mode="infotainment"
+        if [ ! -d "$modes_src/$fallback_mode" ]; then
+            local _fm
+            for _fm in "$modes_src"/*; do
+                if [ -d "$_fm" ]; then
+                    fallback_mode="$(basename "$_fm")"
+                    break
+                fi
+            done
+        fi
+        local orig_def="" orig_cur=""
+        [ -f "$RUN_DIR/runit_orig_default" ] && orig_def="$(cat "$RUN_DIR/runit_orig_default" 2>/dev/null | tr -d ' \r\n' || true)"
+        case "$orig_def" in
+            ""|"."|".."|*/*) orig_def="$fallback_mode" ;;
+            *) [ -d "$modes_src/$orig_def" ] || orig_def="$fallback_mode" ;;
+        esac
         if [ -e "$rsv_dir/current" ]; then
             orig_cur="$(basename "$(readlink -f "$rsv_dir/current" 2>/dev/null || echo "$modes_src/$orig_def")")"
         elif [ -f "$RUN_DIR/runit_orig_current" ]; then
-            orig_cur="$(cat "$RUN_DIR/runit_orig_current" 2>/dev/null | tr -d ' \r\n' || echo "$orig_def")"
+            orig_cur="$(cat "$RUN_DIR/runit_orig_current" 2>/dev/null | tr -d ' \r\n' || true)"
         fi
+        case "$orig_cur" in
+            ""|"."|".."|*/*) orig_cur="$orig_def" ;;
+            *) [ -d "$modes_src/$orig_cur" ] || orig_cur="$orig_def" ;;
+        esac
         local mdir mname
         for mdir in "$modes_src"/*; do
             [ -d "$mdir" ] || continue
             mname="$(basename "$mdir")"
             ln -sfn "$modes_src/$mname" "$rsv_dir/$mname"
         done
-        [ -d "$modes_src/$orig_def" ] && ln -sfn "$modes_src/$orig_def" "$rsv_dir/default"
-        [ -d "$modes_src/$orig_cur" ] && ln -sfn "$modes_src/$orig_cur" "$rsv_dir/current"
+        [ -n "$orig_def" ] && [ -d "$modes_src/$orig_def" ] && ln -sfn "$modes_src/$orig_def" "$rsv_dir/default"
+        [ -n "$orig_cur" ] && [ -d "$modes_src/$orig_cur" ] && ln -sfn "$modes_src/$orig_cur" "$rsv_dir/current"
     fi
     if [ -d "$RUN_DIR/sv/plaidbox" ] && command -v sv >/dev/null 2>&1; then
         sv force-stop "$RUN_DIR/sv/plaidbox" >/dev/null 2>&1 || true
@@ -3038,20 +3203,23 @@ cmd_confirm_boot_healthy() {
     echo "[boot-monitor] $(date -Iseconds) waiting ${wait_sec}s to confirm system health..."
     sleep "$wait_sec"
 
-    local api_ok=0 ui_ok=0
+    local api_ok=0 ui_ok=0 runit_ok=0
     if curl -fsS --max-time 4 -H "X-PlaidBox-Internal: 1" "http://127.0.0.1:49509/api/v2/status?internal=1" 2>/dev/null | jq -e '.ok == true' >/dev/null 2>&1; then
         api_ok=1
     fi
     if pgrep -x Xorg >/dev/null 2>&1 || pgrep -f 'QtCar' >/dev/null 2>&1 || pgrep -f 'qtcar' >/dev/null 2>&1; then
         ui_ok=1
     fi
+    if verify_stock_runit_traversal; then
+        runit_ok=1
+    fi
 
-    if [ "$api_ok" -eq 1 ] && [ "$ui_ok" -eq 1 ]; then
+    if [ "$api_ok" -eq 1 ] && [ "$ui_ok" -eq 1 ] && [ "$runit_ok" -eq 1 ]; then
         update_autostart_json '. + {crash_count:0, safe_mode_tripped:false, usb_safe_mode_detected:false, trip_reason:"", boot_confirmed:true, last_healthy_at:$ts}' \
             --arg ts "$(date -Iseconds)"
-        echo "[boot-monitor] $(date -Iseconds) HEALTHY (api=1 ui=1): crash_count reset to 0."
+        echo "[boot-monitor] $(date -Iseconds) HEALTHY (api=1 ui=1 runit=1): crash_count reset to 0."
     else
-        echo "[boot-monitor] $(date -Iseconds) UNHEALTHY (api=${api_ok} ui=${ui_ok}): preserving crash_count for bootloop breaker." >&2
+        echo "[boot-monitor] $(date -Iseconds) UNHEALTHY (api=${api_ok} ui=${ui_ok} runit=${runit_ok}): preserving crash_count for bootloop breaker." >&2
     fi
 }
 
@@ -5973,6 +6141,7 @@ cmd_pair_stage_source() {
     jq -n --arg tp "source" --arg u "$url" --arg n "$name" --arg ip "$client_ip" \
           --arg sha "$got_sha" --arg sas "$sas" --arg ts "$(date -Iseconds)" \
         '{type:$tp, url:$u, name:$n, client_ip:$ip, sha256:$sha, sas_code:$sas, received_at:$ts}' > "${PAIR_PENDING_FILE}.tmp.$$" \
+        && chmod 600 "${PAIR_PENDING_FILE}.tmp.$$" \
         && mv -f "${PAIR_PENDING_FILE}.tmp.$$" "$PAIR_PENDING_FILE"
     jq -n --arg u "$url" --arg sas "$sas" '{ok:true, sas_code:$sas, message:("已接收软件源：" + $u + " · 核验码 " + $sas)}'
 }
@@ -6011,7 +6180,9 @@ cmd_pair_stage_pkg() {
         '($audit + {
             type: $tp, file_path: $fp, filename: $fn, client_ip: $ip,
             sha256: $sha, sas_code: $sas, size_bytes: $sz, received_at: $ts
-        })' > "${PAIR_PENDING_FILE}.tmp.$$" && mv -f "${PAIR_PENDING_FILE}.tmp.$$" "$PAIR_PENDING_FILE"
+        })' > "${PAIR_PENDING_FILE}.tmp.$$" \
+        && chmod 600 "${PAIR_PENDING_FILE}.tmp.$$" \
+        && mv -f "${PAIR_PENDING_FILE}.tmp.$$" "$PAIR_PENDING_FILE"
 
     local blk br st_name
     blk="$(echo "$audit_json" | jq -r '.hijack_blocked')"
@@ -6289,6 +6460,8 @@ activate_release_atomic() {
     rm -rf "$WEBAPPS_DIR/appstore.hub"
     cp -a "$rel/webapps/appstore.hub" "$WEBAPPS_DIR/appstore.hub"
 
+    enforce_runtime_dir_perms
+    verify_stock_runit_traversal || true
     # Hot-swap appstore.hub UI in RAM without restarting QtCar (preserving repo-cache icons!)
     if [ -d "$RUN_DIR/merged-webapps" ]; then
         rm -rf "$RUN_DIR/merged-webapps/appstore.hub"
@@ -6543,7 +6716,7 @@ cmd_popup() {
             --print-reply --reply-timeout=1200 /CenterDisplayDbus \
             com.tesla.CenterDisplayDbus.displayMessage \
             "string:${msg}" "string:${color}" "string:popup" >/dev/null 2>&1; then
-            mkdir -p /run/appstore 2>/dev/null && printf '3\n' > "$cache" 2>/dev/null || true
+            mkdir -p /run/appstore 2>/dev/null && chmod 755 /run/appstore 2>/dev/null && printf '3\n' > "$cache" 2>/dev/null || true
             return 0
         fi
     else
@@ -6551,14 +6724,14 @@ cmd_popup() {
             --print-reply --reply-timeout=1200 /CenterDisplayDbus \
             com.tesla.CenterDisplayDbus.displayMessage \
             "string:${msg}" "string:${color}" "string:popup" >/dev/null 2>&1; then
-            mkdir -p /run/appstore 2>/dev/null && printf '3\n' > "$cache" 2>/dev/null || true
+            mkdir -p /run/appstore 2>/dev/null && chmod 755 /run/appstore 2>/dev/null && printf '3\n' > "$cache" 2>/dev/null || true
             return 0
         fi
         if dbus-send --system --dest=com.tesla.CenterDisplayDbus --type=method_call \
             --print-reply --reply-timeout=1200 /CenterDisplayDbus \
             com.tesla.CenterDisplayDbus.displayMessage \
             "string:${msg}" "string:${color}" >/dev/null 2>&1; then
-            mkdir -p /run/appstore 2>/dev/null && printf '2\n' > "$cache" 2>/dev/null || true
+            mkdir -p /run/appstore 2>/dev/null && chmod 755 /run/appstore 2>/dev/null && printf '2\n' > "$cache" 2>/dev/null || true
             return 0
         fi
     fi
