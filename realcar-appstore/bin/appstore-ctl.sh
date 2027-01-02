@@ -231,14 +231,93 @@ jq() {
 }
 
 STORE_DIR="${APPSTORE_DIR:-/opt/games/usr/appstore}"
-CUR_VER="$(cat "$STORE_DIR/current_version" 2>/dev/null | tr -d ' \r\n' || echo "2.10.2")"
+CUR_VER="$(cat "$STORE_DIR/current_version" 2>/dev/null | tr -d ' \r\n' || echo "2.10.3")"
 REL_DIR="$STORE_DIR/releases/$CUR_VER"
 RUN_DIR="/run/appstore"
+PENDING_RELOAD_FILE="$RUN_DIR/pending_ui_reload.json"
 
 mark_lifecycle_transition() {
     mkdir -p "$RUN_DIR" 2>/dev/null || true
     chmod 755 "$RUN_DIR" 2>/dev/null || true
     : > "$RUN_DIR/lifecycle.transition" 2>/dev/null || true
+}
+
+current_qtcar_token() {
+    local qpid qstart=""
+    qpid="$(pgrep -x QtCar 2>/dev/null | head -n 1 || true)"
+    if [ -n "$qpid" ] && [ -r "/proc/$qpid/stat" ]; then
+        qstart="$(awk '{sub(/^.*\)[ \t]+/, ""); print $20; exit}' "/proc/$qpid/stat" 2>/dev/null || true)"
+        printf '%s:%s' "$qpid" "${qstart:-0}"
+    fi
+}
+
+record_pending_ui_reload() {
+    local aid="$1" aname="${2:-$1}"
+    [ -n "$aid" ] || return 0
+    mkdir -p "$RUN_DIR" 2>/dev/null || true
+    chmod 755 "$RUN_DIR" 2>/dev/null || true
+    local qtok cur_json='{"qtcar_token":"","apps":[]}'
+    qtok="$(current_qtcar_token)"
+    if [ -s "$PENDING_RELOAD_FILE" ]; then
+        local stok
+        stok="$(cat "$PENDING_RELOAD_FILE" 2>/dev/null | jq -r '.qtcar_token // ""' 2>/dev/null || true)"
+        if [ -z "$stok" ] || [ -z "$qtok" ] || [ "$stok" = "$qtok" ]; then
+            cur_json="$(cat "$PENDING_RELOAD_FILE" 2>/dev/null || echo '{"qtcar_token":"","apps":[]}')"
+        fi
+    fi
+    local ptmp="${PENDING_RELOAD_FILE}.tmp.$$"
+    printf '%s\n' "$cur_json" | jq --arg tok "$qtok" --arg id "$aid" --arg nm "$aname" '
+        {
+            qtcar_token: (if $tok != "" then $tok else (.qtcar_token // "") end),
+            apps: (((.apps // []) | map(select(.app_id != $id))) + [{app_id:$id, name:$nm}])
+        }
+    ' > "$ptmp" && chmod 644 "$ptmp" && mv -f "$ptmp" "$PENDING_RELOAD_FILE"
+}
+
+remove_pending_ui_reload_app() {
+    local aid="$1"
+    [ -n "$aid" ] && [ -s "$PENDING_RELOAD_FILE" ] || return 0
+    local ptmp="${PENDING_RELOAD_FILE}.tmp.$$"
+    if cat "$PENDING_RELOAD_FILE" 2>/dev/null | jq --arg id "$aid" '
+        .apps = ((.apps // []) | map(select(.app_id != $id)))
+    ' > "$ptmp" 2>/dev/null; then
+        local rem_cnt
+        rem_cnt="$(cat "$ptmp" 2>/dev/null | jq '(.apps // []) | length' 2>/dev/null || echo 0)"
+        if [ "${rem_cnt:-0}" -gt 0 ]; then
+            chmod 644 "$ptmp" && mv -f "$ptmp" "$PENDING_RELOAD_FILE"
+        else
+            rm -f "$ptmp" "$PENDING_RELOAD_FILE" 2>/dev/null || true
+        fi
+    else
+        rm -f "$ptmp" 2>/dev/null || true
+    fi
+}
+
+clear_pending_ui_reload() {
+    rm -f "$PENDING_RELOAD_FILE" 2>/dev/null || true
+}
+
+get_pending_ui_reload_json() {
+    if [ ! -s "$PENDING_RELOAD_FILE" ]; then
+        printf '{"needed":false,"apps":[]}'
+        return 0
+    fi
+    local stok qtok
+    stok="$(cat "$PENDING_RELOAD_FILE" 2>/dev/null | jq -r '.qtcar_token // ""' 2>/dev/null || true)"
+    qtok="$(current_qtcar_token)"
+    if [ -n "$stok" ] && [ -n "$qtok" ] && [ "$stok" != "$qtok" ]; then
+        rm -f "$PENDING_RELOAD_FILE" 2>/dev/null || true
+        printf '{"needed":false,"apps":[]}'
+        return 0
+    fi
+    local inst_json='{}'
+    if [ -s "$INSTALLED_FILE" ]; then
+        inst_json="$(cat "$INSTALLED_FILE" 2>/dev/null || echo '{}')"
+    fi
+    cat "$PENDING_RELOAD_FILE" 2>/dev/null | jq -c --argjson im "$inst_json" '
+        ((.apps // []) | map(select(($im[.app_id] // null) != null))) as $valid |
+        { needed: (($valid | length) > 0), apps: $valid }
+    ' 2>/dev/null || printf '{"needed":false,"apps":[]}'
 }
 
 relax_xpin_if_writable() {
@@ -812,7 +891,7 @@ plaidbox_client_hdr() {
             fwv="$(echo "$vp" | jq -r '.firmware_version // "unknown"' 2>/dev/null || echo unknown)"
         fi
     fi
-    printf 'X-PlaidBox-Client: PlaidBox/%s; platform=%s; model=%s; fw=%s' "${CUR_VER:-2.10.2}" "$plat" "$vmod" "$fwv"
+    printf 'X-PlaidBox-Client: PlaidBox/%s; platform=%s; model=%s; fw=%s' "${CUR_VER:-2.10.3}" "$plat" "$vmod" "$fwv"
 }
 
 CF_BEST_IP_CACHE="/run/appstore/cf_best_ip"
@@ -1113,9 +1192,8 @@ emit_source_patch() {
         local tmp="${SOURCES_FILE}.tmp.$$"
         jq --arg id "$sid" --arg ts "$ts" --arg st "$st" --arg tr "$tr" --arg fp "$fp" --arg sm "$sm" --arg rn "$rn" '
             .sources |= map(if .id == $id then . + {
-                last_sync: $ts,
                 last_status: $st
-            } + (if $tr != "" then {trust_level:$tr} else {} end)
+            } + (if $ts != "" then {last_sync:$ts} else {} end) + (if $tr != "" then {trust_level:$tr} else {} end)
               + (if $fp != "" then {pinned_pubkey_sha256:$fp} else {} end)
               + (if $sm != "" then {sync_mode:$sm} else {} end)
               + (if (.name == "" or .name == .id) and ($rn != "") then {name:$rn} else {} end)
@@ -1184,7 +1262,8 @@ sync_one_source() {
                     if ! is_valid_icon_file "$CACHE_DIR/icons/$sid/${aid}.png"; then
                         local itmp="$tmpd/icon_${aid}"
                         if fetch_icon_fast "$iurl" "$itmp" 262144 "$client_hdr" && is_valid_icon_file "$itmp"; then
-                            cp -f "$itmp" "$CACHE_DIR/icons/$sid/${aid}.png"
+                            local idst="$CACHE_DIR/icons/$sid/${aid}.png"
+                            cp -f "$itmp" "$CACHE_DIR/icons/$sid/.${aid}.png.tmp.${BASHPID:-$$}" && mv -f "$CACHE_DIR/icons/$sid/.${aid}.png.tmp.${BASHPID:-$$}" "$idst"
                         fi
                     fi
                 done <<< "$miss_rows"
@@ -1235,7 +1314,7 @@ sync_one_source() {
     if [ "$got_idx" -ne 1 ]; then
         if [ -s "$cached_idx" ]; then
             rm -rf "$tmpd"
-            emit_source_patch "$patch_out" "$sid" "true" "$now_ts" "ok (使用已缓存源 · 远端暂不可达)" "" "" "" ""
+            emit_source_patch "$patch_out" "$sid" "true" "" "ok (使用已缓存源 · 远端暂不可达)" "" "" "" ""
             return 0
         elif [ "$sid" = "official" ] && [ -f "$REL_DIR/builtin/official-index.json" ]; then
             cp -f "$REL_DIR/builtin/official-index.json" "$idx_tmp"
@@ -1317,13 +1396,15 @@ sync_one_source() {
     fi
 
     mkdir -p "$CACHE_DIR/repos/$sid" "$CACHE_DIR/icons/$sid"
-    cp -f "$idx_tmp" "$cached_idx"
-    if [ -s "$sig_tmp" ]; then cp -f "$sig_tmp" "$CACHE_DIR/repos/$sid/index.json.sig"; fi
+    cp -f "$idx_tmp" "${cached_idx}.tmp.${BASHPID:-$$}" && mv -f "${cached_idx}.tmp.${BASHPID:-$$}" "$cached_idx"
+    if [ -s "$sig_tmp" ]; then
+        cp -f "$sig_tmp" "$CACHE_DIR/repos/$sid/index.json.sig.tmp.${BASHPID:-$$}" && mv -f "$CACHE_DIR/repos/$sid/index.json.sig.tmp.${BASHPID:-$$}" "$CACHE_DIR/repos/$sid/index.json.sig"
+    fi
     if [ "$sync_mode" = "remote" ] && [ -s "$hdr_tmp" ]; then
         local new_etag
         new_etag="$(awk 'tolower($1)=="etag:" {sub(/^[^:]+:[ \t]*/,""); sub(/[\r\n]+$/,""); print; exit}' "$hdr_tmp" 2>/dev/null || true)"
         if [ -n "$new_etag" ]; then
-            printf '%s\n' "$new_etag" > "$cached_etag"
+            printf '%s\n' "$new_etag" > "${cached_etag}.tmp.${BASHPID:-$$}" && mv -f "${cached_etag}.tmp.${BASHPID:-$$}" "$cached_etag"
         fi
     else
         rm -f "$cached_etag"
@@ -1335,15 +1416,16 @@ sync_one_source() {
     while IFS='|' read -r aid iurl; do
         [ -n "$aid" ] || continue
         valid_id "$aid" || continue
+        local idst="$CACHE_DIR/icons/$sid/${aid}.png"
         if [ "$sync_mode" = "builtin-offline" ] && [ -f "$REL_DIR/builtin/icons/${aid}.png" ]; then
-            cp -f "$REL_DIR/builtin/icons/${aid}.png" "$CACHE_DIR/icons/$sid/${aid}.png"
+            cp -f "$REL_DIR/builtin/icons/${aid}.png" "$CACHE_DIR/icons/$sid/.${aid}.png.tmp.${BASHPID:-$$}" && mv -f "$CACHE_DIR/icons/$sid/.${aid}.png.tmp.${BASHPID:-$$}" "$idst"
         elif [ "$sync_mode" = "local-fallback" ] && [ -f "$STORE_DIR/local-repos/$sid/icons/${aid}.png" ]; then
-            cp -f "$STORE_DIR/local-repos/$sid/icons/${aid}.png" "$CACHE_DIR/icons/$sid/${aid}.png"
-        elif [ -n "$iurl" ] && ! is_valid_icon_file "$CACHE_DIR/icons/$sid/${aid}.png"; then
+            cp -f "$STORE_DIR/local-repos/$sid/icons/${aid}.png" "$CACHE_DIR/icons/$sid/.${aid}.png.tmp.${BASHPID:-$$}" && mv -f "$CACHE_DIR/icons/$sid/.${aid}.png.tmp.${BASHPID:-$$}" "$idst"
+        elif [ -n "$iurl" ] && ! is_valid_icon_file "$idst"; then
             (
                 local itmp="$tmpd/icon_${aid}"
                 if fetch_icon_fast "$iurl" "$itmp" 262144 "$client_hdr" && is_valid_icon_file "$itmp"; then
-                    cp -f "$itmp" "$CACHE_DIR/icons/$sid/${aid}.png"
+                    cp -f "$itmp" "$CACHE_DIR/icons/$sid/.${aid}.png.tmp.${BASHPID:-$$}" && mv -f "$CACHE_DIR/icons/$sid/.${aid}.png.tmp.${BASHPID:-$$}" "$idst"
                 fi
             ) &
             ipids+=("$!")
@@ -2279,6 +2361,12 @@ cmd_prefs_set() {
             msg="$( [ "$is_en" -eq 1 ] && echo "Silent background auto-update enabled (updates when idle in Park)" || echo "已开启后台空闲自动更新商店（驻车 P 档离前台静默升级）" )"
         else
             msg="$( [ "$is_en" -eq 1 ] && echo "Background auto-update disabled (manual updates only)" || echo "已关闭后台自动更新商店（仅手动点击升级）" )"
+        fi
+    elif [ -n "$hide_switch_center" ]; then
+        if [ "$hide_switch_center" = "true" ]; then
+            msg="$( [ "$is_en" -eq 1 ] && echo "Hidden top-bar Quick Switches & capsule restore icon (services keep running)" || echo "已隐藏顶栏快捷开关入口与胶囊恢复图标（后台服务继续运行）" )"
+        else
+            msg="$( [ "$is_en" -eq 1 ] && echo "Restored top-bar Quick Switches entry" || echo "已恢复显示顶栏快捷开关入口" )"
         fi
     fi
     jq -n --argjson ut "$ut" --arg msg "$msg" '{ok:true, ui_theme:$ut, language:$ut.language, resolved_language:$ut.resolved_language, error_report_enabled:($ut.error_report_enabled == true), auto_self_update:($ut.auto_self_update != false), message:$msg}'
@@ -3644,6 +3732,7 @@ cmd_sync() {
 cmd_disable() {
     acquire_state_lock
     mark_lifecycle_transition
+    clear_pending_ui_reload
     stop_statusbar
     stop_daemon
     clear_stale_pair_fw_rules
@@ -3779,11 +3868,32 @@ cmd_source_remove() {
 
 cmd_sync_sources() {
     ensure_dirs fast
-    acquire_state_lock
     local req="${1:-}"
-    local target_id=""
+    local target_id="" is_auto="false"
     if [ -n "$req" ] && [ -f "$req" ]; then
         target_id="$(jq -r '.id // ""' "$req" 2>/dev/null || true)"
+        is_auto="$(jq -r 'if .auto == true then "true" else "false" end' "$req" 2>/dev/null || echo "false")"
+    fi
+
+    # Serialize source syncs via dedicated sources-sync.lock (NOT state.lock!)
+    # so user actions (switches, prefs, install/uninstall) NEVER block on network I/O.
+    local sync_lock="$RUN_DIR/sources-sync.lock"
+    mkdir -p "$RUN_DIR"
+    chmod 755 "$RUN_DIR" 2>/dev/null || true
+    exec 8>"$sync_lock"
+    if ! flock -x -n 8; then
+        if [ "$is_auto" = "true" ] && [ -z "$target_id" ]; then
+            if flock -s -w 35 8; then
+                flock -u 8 2>/dev/null || true
+                cmd_bootstrap_json | jq '{ok:true, coalesced:true, synced:(.sources | map(select(.enabled == true)) | length), failed:0, cached_offline:(.sources | map(select(.enabled == true and ((.last_status // "") | contains("远端暂不可达")))) | length), sources:(.sources // []), bootstrap:., message:"已同步最新软件源"}'
+                return 0
+            fi
+            jq -n '{ok:true, skipped:true, reason:"sync_busy", message:"后台正在同步软件源"}'
+            return 0
+        fi
+        if ! try_acquire_or_heal_flock "$sync_lock" 8 "*appstore-ctl.sh*"; then
+            flock -x -w 35 8 || die_json 49 "软件源同步任务繁忙，请稍候几秒再试"
+        fi
     fi
 
     local pdir
@@ -3795,7 +3905,7 @@ cmd_sync_sources() {
             continue
         fi
         sids+=("$sid")
-        sync_one_source "$sid" "$pdir/${sid}.json" &
+        ( exec 8>&-; sync_one_source "$sid" "$pdir/${sid}.json" ) &
         pids+=("$!")
     done < <(jq -r '.sources[] | select(.enabled == true) | .id' "$SOURCES_FILE")
 
@@ -3811,38 +3921,60 @@ cmd_sync_sources() {
         done
     fi
 
-    # Merge all per-source status patches into sources.json in ONE atomic jq write
-    local patches_arr='[]' pf
+    # Collect per-source status patches before acquiring short state.lock commit
+    local patches_arr='[]' pf off_cnt=0
     for pf in "$pdir"/*.json; do
         [ -s "$pf" ] || continue
         patches_arr="$(jq -nc --argjson a "$patches_arr" --argjson b "$(cat "$pf")" '$a + [$b]')"
     done
     rm -rf "$pdir"
+    off_cnt="$(echo "$patches_arr" | jq '[.[] | select((.last_status // "") | contains("远端暂不可达"))] | length' 2>/dev/null || echo 0)"
 
-    if [ "$patches_arr" != "[]" ]; then
-        local stmp="${SOURCES_FILE}.tmp.$$"
-        jq --argjson ps "$patches_arr" '
-            ($ps | map({key:.id, value:.}) | from_entries) as $pm |
-            .sources |= map(
-                if ($pm[.id] // null) != null then
-                    ($pm[.id]) as $u |
-                    . + {
-                        last_sync: $u.last_sync,
-                        last_status: $u.last_status
-                    }
-                    + (if ($u.trust_level // "") != "" then {trust_level:$u.trust_level} else {} end)
-                    + (if ($u.pinned_pubkey_sha256 // "") != "" then {pinned_pubkey_sha256:$u.pinned_pubkey_sha256} else {} end)
-                    + (if ($u.sync_mode // "") != "" then {sync_mode:$u.sync_mode} else {} end)
-                    + (if (.name == "" or .name == .id) and (($u.name_remote // "") != "") then {name:$u.name_remote} else {} end)
-                else . end
-            )
-        ' "$SOURCES_FILE" > "$stmp" && mv -f "$stmp" "$SOURCES_FILE"
+    # Short state.lock critical section (~15ms): merge status into sources.json, clean removed sources, mirror icons
+    (
+        acquire_state_lock
+        if [ "$patches_arr" != "[]" ]; then
+            local stmp="${SOURCES_FILE}.tmp.$$"
+            jq --argjson ps "$patches_arr" '
+                ($ps | map({key:.id, value:.}) | from_entries) as $pm |
+                .sources |= map(
+                    if ($pm[.id] // null) != null then
+                        ($pm[.id]) as $u |
+                        . + {
+                            last_status: $u.last_status
+                        }
+                        + (if ($u.last_sync // "") != "" then {last_sync:$u.last_sync} else {} end)
+                        + (if ($u.trust_level // "") != "" then {trust_level:$u.trust_level} else {} end)
+                        + (if ($u.pinned_pubkey_sha256 // "") != "" then {pinned_pubkey_sha256:$u.pinned_pubkey_sha256} else {} end)
+                        + (if ($u.sync_mode // "") != "" then {sync_mode:$u.sync_mode} else {} end)
+                        + (if (.name == "" or .name == .id) and (($u.name_remote // "") != "") then {name:$u.name_remote} else {} end)
+                    else . end
+                )
+            ' "$SOURCES_FILE" > "$stmp" && mv -f "$stmp" "$SOURCES_FILE"
+        fi
+        local chk_sid
+        for chk_sid in "${sids[@]+"${sids[@]}"}"; do
+            [ -n "$chk_sid" ] || continue
+            if ! jq -e --arg id "$chk_sid" '.sources[] | select(.id == $id)' "$SOURCES_FILE" >/dev/null 2>&1; then
+                rm -rf "$CACHE_DIR/repos/$chk_sid" "$CACHE_DIR/icons/$chk_sid"
+            fi
+        done
+        mirror_repo_icons
+    )
+
+    flock -u 8 2>/dev/null || true
+
+    local msg
+    if [ "$ok_cnt" -gt 0 ] && [ "$off_cnt" -eq "$ok_cnt" ] && [ "$fail_cnt" -eq 0 ]; then
+        msg="当前网络暂不可达，已加载本地缓存源"
+    elif [ "$fail_cnt" -gt 0 ]; then
+        msg="已并发同步 ${ok_cnt} 个软件源，${fail_cnt} 个失败"
+    else
+        msg="已并发同步 ${ok_cnt} 个软件源"
     fi
 
-    mirror_repo_icons
-
-    cmd_bootstrap_json | jq --argjson okc "$ok_cnt" --argjson fc "$fail_cnt" \
-        '{ok:true, synced:$okc, failed:$fc, sources:(.sources // []), bootstrap:., message:("已并发同步 " + ($okc|tostring) + " 个软件源" + (if $fc > 0 then ("，" + ($fc|tostring) + " 个失败") else "" end))}'
+    cmd_bootstrap_json | jq --argjson okc "$ok_cnt" --argjson fc "$fail_cnt" --argjson offc "$off_cnt" --arg msg "$msg" \
+        '{ok:true, synced:$okc, failed:$fc, cached_offline:$offc, sources:(.sources // []), bootstrap:., message:$msg}'
 }
 
 cmd_catalog_json() {
@@ -4368,6 +4500,9 @@ install_extracted_pkg() {
     ' "$INSTALLED_FILE" > "$tmp" && mv -f "$tmp" "$INSTALLED_FILE"
 
     sync_single_webapp "$app_id" >/dev/null
+    if [ "$needs_reload" = "true" ]; then
+        record_pending_ui_reload "$app_id" "${pname:-$app_id}"
+    fi
     jq -n --arg id "$app_id" --arg ver "$pver" --arg lv "$eff_level" --arg msg "$note" \
           --arg rbv "$rb_ver" --argjson nrl "$needs_reload" \
         '{ok:true, id:$id, version:$ver, permission_level:$lv, rollback_version:(if $rbv == "" then null else $rbv end), needs_ui_reload:$nrl, message:$msg}'
@@ -4571,6 +4706,7 @@ cmd_app_remove() {
     rm -f "$CACHE_DIR/icons/local/${app_id}.png" "$RUN_DIR/merged-webapps/appstore.hub/http/repo-cache/local/${app_id}.png" 2>/dev/null || true
     [ "$removed" -eq 1 ] || [ "$was_in_installed" -eq 1 ] || die_json 1 "应用未安装: $app_id"
     sync_single_webapp "$app_id" >/dev/null
+    remove_pending_ui_reload_app "$app_id"
     local rmsg="已卸载 ${app_id}，点击「刷新车机 UI」立即生效"
     if [ "$had_dock" != "true" ]; then
         rmsg="已卸载免图标组件 ${app_id}（已即时清理，无需刷新车机 UI）"
@@ -4647,6 +4783,9 @@ cmd_app_rollback() {
 
     rm -rf "$ROLLBACK_DIR/$app_id"
     sync_single_webapp "$app_id" >/dev/null
+    if [ "$needs_reload" = "true" ]; then
+        record_pending_ui_reload "$app_id" "${prev_name:-$app_id}"
+    fi
     jq -n --arg id "$app_id" --arg ver "$prev_ver" --arg nm "${prev_name:-$app_id}" --argjson nrl "$needs_reload" \
         '{ok:true, id:$id, version:$ver, needs_ui_reload:$nrl, message:("已将 " + $nm + " 回退至上一版本 v" + $ver + "（配置数据保留，伴生服务已热重启）")}'
 }
@@ -6511,7 +6650,8 @@ sync_official_index_lockfree() {
             jq --argjson u "$(cat "$pfile")" '
                 .sources |= map(
                     if .id == "official" then
-                        . + { last_sync: $u.last_sync, last_status: $u.last_status }
+                        . + { last_status: $u.last_status }
+                        + (if ($u.last_sync // "") != "" then {last_sync:$u.last_sync} else {} end)
                         + (if ($u.trust_level // "") != "" then {trust_level:$u.trust_level} else {} end)
                         + (if ($u.pinned_pubkey_sha256 // "") != "" then {pinned_pubkey_sha256:$u.pinned_pubkey_sha256} else {} end)
                         + (if ($u.sync_mode // "") != "" then {sync_mode:$u.sync_mode} else {} end)
@@ -6837,6 +6977,7 @@ cmd_popup() {
 cmd_reload_ui() {
     cmd_check_park >/dev/null || die "Safety interlock: vehicle must be in Park (P) before reloading QtCar UI"
     mark_lifecycle_transition
+    clear_pending_ui_reload
     sv restart qtcar
     echo "QtCar UI restarted."
 }
@@ -6916,10 +7057,11 @@ cmd_status_json() {
         fi
     fi
 
-    local autostart_json ui_theme_json webapp_port
+    local autostart_json ui_theme_json webapp_port pending_reload_json
     autostart_json="$(cat "$AUTOSTART_FILE" 2>/dev/null || echo '{"enabled":true,"max_crashes":2,"crash_count":0,"safe_mode_tripped":false}')"
     ui_theme_json="$(get_ui_theme_json)"
     webapp_port="$(detect_tesla_webapp_http_port)"
+    pending_reload_json="$(get_pending_ui_reload_json)"
 
     jq -n \
         --arg ver "$CUR_VER" \
@@ -6942,6 +7084,7 @@ cmd_status_json() {
         --argjson autostart "$autostart_json" \
         --argjson vprof "$vprof_json" \
         --argjson utheme "$ui_theme_json" \
+        --argjson pending_reload "$pending_reload_json" \
         '{
             ok: true,
             version: $ver,
@@ -6966,6 +7109,7 @@ cmd_status_json() {
             autostart: $autostart,
             vehicle_profile: $vprof,
             ui_theme: $utheme,
+            pending_ui_reload: $pending_reload,
             language: ($utheme.language // "auto"),
             resolved_language: ($utheme.resolved_language // "zh-CN"),
             error_report_enabled: ($utheme.error_report_enabled == true),

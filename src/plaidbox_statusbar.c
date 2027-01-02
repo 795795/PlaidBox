@@ -38,7 +38,7 @@
 #include <unistd.h>
 
 #ifndef APPSTORE_VERSION
-#define APPSTORE_VERSION "2.10.2"
+#define APPSTORE_VERSION "2.10.3"
 #endif
 
 #define LIFECYCLE_TRANSITION_FILE "/run/appstore/lifecycle.transition"
@@ -903,7 +903,7 @@ static void load_ui_prefs(UiPrefs *out) {
 }
 
 static int show_restore_icon(const UiPrefs *prefs, int switch_cnt, int all_cnt, int item_cnt) {
-    return !prefs->hide_switch_center && switch_cnt == 0 && all_cnt > 0 && item_cnt == 0;
+    return prefs && !prefs->hide_switch_center && switch_cnt == 0 && all_cnt > 0 && item_cnt == 0;
 }
 
 static int is_capsule_hidden(const UiPrefs *p, const char *app_id) {
@@ -2297,11 +2297,21 @@ int main(int argc, char **argv) {
                         }
                         item_cnt = filter_visible_items(all_items, all_cnt, vis_items, MAX_ITEMS);
                         show_cc_fb = show_restore_icon(&prefs, switch_cnt, all_cnt, item_cnt);
+                        if (sel_item >= item_cnt) sel_item = 0;
                         pop_open = 0;
                         pop_mode = POP_MODE_ITEM_STATUS;
                         XUnmapWindow(dpy, pop_win);
-                        render_pill(dpy, pill_win, gc, vis, depth, vis_items, item_cnt, switch_cnt, active_sw, show_cc_fb,
-                                    &last_pl, eff_is_day, pop_open, pop_mode, sel_item);
+                        if (item_cnt == 0 && switch_cnt == 0 && !show_cc_fb) {
+                            if (pill_mapped) {
+                                pill_mapped = 0;
+                                XUnmapWindow(dpy, pill_win);
+                            }
+                            last_data_sig = 0;
+                            last_render_sig = 0;
+                        } else {
+                            render_pill(dpy, pill_win, gc, vis, depth, vis_items, item_cnt, switch_cnt, active_sw, show_cc_fb,
+                                        &last_pl, eff_is_day, pop_open, pop_mode, sel_item);
+                        }
                         XFlush(dpy);
                     } else if (ry >= 166 && ry <= 216) {
                         if (has_nwid) {
@@ -2439,9 +2449,21 @@ int main(int argc, char **argv) {
             show_cc_fb = show_restore_icon(&prefs, switch_cnt, all_cnt, item_cnt);
             if (sel_item >= item_cnt) sel_item = 0;
 
+            int pop_closed_early = 0;
+            if (pop_open && (pop_mode == POP_MODE_SWITCHES ? prefs.hide_switch_center : item_cnt == 0)) {
+                pop_open = 0;
+                pop_mode = POP_MODE_ITEM_STATUS;
+                XUnmapWindow(dpy, pop_win);
+                pop_closed_early = 1;
+                force_redraw = 1;
+            }
+
             if (item_cnt == 0 && switch_cnt == 0 && !show_cc_fb) {
-                if (pop_open) { pop_open = 0; XUnmapWindow(dpy, pop_win); }
-                if (pill_mapped) { pill_mapped = 0; XUnmapWindow(dpy, pill_win); XFlush(dpy); }
+                int did_unmap = pop_closed_early;
+                if (pop_open) { pop_open = 0; pop_mode = POP_MODE_ITEM_STATUS; XUnmapWindow(dpy, pop_win); did_unmap = 1; }
+                if (pill_mapped) { pill_mapped = 0; XUnmapWindow(dpy, pill_win); did_unmap = 1; }
+                if (did_unmap) XFlush(dpy);
+                last_data_sig = 0;
                 last_render_sig = 0;
                 force_redraw = 0;
             } else {
@@ -2498,8 +2520,11 @@ int main(int argc, char **argv) {
                                           vis_items, item_cnt, switch_cnt, active_sw, show_cc_fb,
                                           cur_pill_x, cur_pill_w, pill_mapped, &pl);
                     if (!pl.visible) {
-                        if (pop_open) { pop_open = 0; XUnmapWindow(dpy, pop_win); }
-                        if (pill_mapped) { pill_mapped = 0; XUnmapWindow(dpy, pill_win); XFlush(dpy); }
+                        int did_unmap = pop_closed_early;
+                        if (pop_open) { pop_open = 0; pop_mode = POP_MODE_ITEM_STATUS; XUnmapWindow(dpy, pop_win); did_unmap = 1; }
+                        if (pill_mapped) { pill_mapped = 0; XUnmapWindow(dpy, pill_win); did_unmap = 1; }
+                        if (did_unmap) XFlush(dpy);
+                        last_data_sig = 0;
                         last_render_sig = 0;
                         force_redraw = 0;
                         continue;
@@ -2531,18 +2556,12 @@ int main(int argc, char **argv) {
 
                 /* Resize popover dynamically if switch_cnt or all_cnt changed while open */
                 if (pop_open) {
-                    if (pop_mode == POP_MODE_SWITCHES ? prefs.hide_switch_center : item_cnt == 0) {
-                        pop_open = 0;
-                        XUnmapWindow(dpy, pop_win);
+                    int nw = 0, nh = 0;
+                    compute_pop_dims(pop_mode, switch_cnt, all_cnt, &nw, &nh);
+                    if (nw != cur_pop_w || nh != cur_pop_h) {
+                        cur_pop_w = nw; cur_pop_h = nh;
+                        XMoveResizeWindow(dpy, pop_win, cur_pop_x, POP_Y, (unsigned int)cur_pop_w, (unsigned int)cur_pop_h);
                         geom_changed = 1;
-                    } else {
-                        int nw = 0, nh = 0;
-                        compute_pop_dims(pop_mode, switch_cnt, all_cnt, &nw, &nh);
-                        if (nw != cur_pop_w || nh != cur_pop_h) {
-                            cur_pop_w = nw; cur_pop_h = nh;
-                            XMoveResizeWindow(dpy, pop_win, cur_pop_x, POP_Y, (unsigned int)cur_pop_w, (unsigned int)cur_pop_h);
-                            geom_changed = 1;
-                        }
                     }
                 }
 

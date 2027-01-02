@@ -139,19 +139,20 @@
     gap: 12px; flex-shrink: 0;
   }
   body.day-mode .topbar { background: rgba(255,255,255,0.65); }
-  .top-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .top-title { font-size: 17px; font-weight: 800; letter-spacing: -0.2px; white-space: nowrap; }
+  .top-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; overflow: hidden; }
+  .top-title { font-size: 16.5px; font-weight: 800; letter-spacing: -0.2px; white-space: nowrap; flex-shrink: 0; }
   .ver-chip {
-    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+    font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; flex-shrink: 0;
     background: rgba(59,130,246,0.18); border: 1px solid rgba(96,165,250,0.35); color: #93c5fd;
   }
   body.day-mode .ver-chip { color: #1d4ed8; }
-  .top-pills { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+  .top-pills { display: flex; align-items: center; gap: 7px; flex-wrap: nowrap; flex-shrink: 0; }
   .status-pill {
-    display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px;
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; flex-shrink: 0;
     border-radius: 999px; background: var(--glass); border: 1px solid var(--border);
     font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap;
   }
+  #profilePill { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; display: block; }
   .status-pill.mock {
     background: rgba(245,158,11,0.22); border-color: rgba(251,191,36,0.55); color: #fde68a;
   }
@@ -201,6 +202,14 @@
   }
   body.day-mode .btn-danger { color: #dc2626; }
   .btn-sm { padding: 6px 11px; font-size: 12px; border-radius: 10px; }
+  @keyframes pbSpin { to { transform: rotate(360deg); } }
+  .sync-ico { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; flex-shrink: 0; }
+  .sync-ico svg { width: 14px; height: 14px; display: block; }
+  .btn.is-syncing { border-color: rgba(96,165,250,0.55); color: #93c5fd; }
+  body.day-mode .btn.is-syncing { color: #2563eb; border-color: rgba(37,99,235,0.45); }
+  .btn.is-syncing .sync-ico { animation: pbSpin .85s linear infinite; }
+  .btn.is-synced { border-color: rgba(52,211,153,0.55); color: #6ee7b7; }
+  body.day-mode .btn.is-synced { color: #059669; border-color: rgba(5,150,105,0.45); }
 
   /* Scrollable Content Area */
   .content { flex: 1; overflow-y: auto; padding: 18px 22px 26px; }
@@ -378,6 +387,14 @@
     padding: 24px; display: flex; flex-direction: column; gap: 16px; color: #f8fafc;
   }
   body.day-mode .drawer { background: #ffffff; color: #0f172a; }
+  .drawer-actions {
+    position: sticky; bottom: -24px; margin: auto -24px -24px; padding: 14px 24px 20px;
+    background: linear-gradient(180deg, rgba(13,20,36,0.90), rgba(13,20,36,0.99) 24%);
+    border-top: 1px solid var(--border); backdrop-filter: blur(14px); z-index: 4;
+  }
+  body.day-mode .drawer-actions {
+    background: linear-gradient(180deg, rgba(255,255,255,0.92), rgba(255,255,255,0.99) 24%);
+  }
 
   .perm-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
   .perm-opt {
@@ -423,6 +440,27 @@
     box-shadow: 0 12px 32px rgba(0,0,0,0.45); display: none; max-width: 520px;
   }
   .toast.show { display: block; }
+  body.has-reload-bar .toast { bottom: 98px; }
+  body.has-reload-bar .content { padding-bottom: 104px; }
+  .reload-dock-bar {
+    position: fixed; left: 104px; right: 24px; bottom: 16px; z-index: 40;
+    max-width: 960px; margin: 0 auto; padding: 13px 18px; border-radius: 18px;
+    background: linear-gradient(135deg, rgba(13,27,52,0.96), rgba(10,39,44,0.96));
+    border: 1px solid rgba(52,211,153,0.55); box-shadow: 0 16px 38px rgba(0,0,0,0.50);
+    backdrop-filter: blur(18px); display: none; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  .reload-dock-bar.show { display: flex; }
+  body.day-mode .reload-dock-bar {
+    background: rgba(255,255,255,0.96); color: #0f172a;
+    border-color: rgba(16,185,129,0.55); box-shadow: 0 14px 32px rgba(15,23,42,0.16);
+  }
+  .reload-dock-ico {
+    width: 38px; height: 38px; border-radius: 12px;
+    background: rgba(16,185,129,0.20); border: 1px solid rgba(52,211,153,0.45); color: #34d399;
+    display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 900; flex-shrink: 0;
+  }
+  body.day-mode .reload-dock-ico { color: #059669; background: rgba(16,185,129,0.12); }
+  .reload-dock-bar .btn:disabled, .drawer .btn:disabled { opacity: 0.62; cursor: not-allowed; }
   .code-block {
     background: #060911; color: #93c5fd; border: 1px solid rgba(148,163,184,0.18);
     border-radius: 14px; padding: 12px 14px; font-size: 12px; line-height: 1.6;
@@ -443,6 +481,7 @@
     flex-shrink: 0;
   }
   .sw-toggle.on { background: #10b981; }
+  .sw-toggle:disabled { opacity: 0.6; cursor: not-allowed; }
   .sw-knob {
     width: 26px; height: 26px; border-radius: 50%; background: #fff;
     box-shadow: 0 2px 6px rgba(0,0,0,0.28); transition: transform .18s ease;
@@ -564,7 +603,7 @@
     <header class="topbar">
       <div class="top-left">
         <span class="top-title" data-i18n="top.title">PlaidBox 应用商店</span>
-        <span class="ver-chip mono" id="verChip">v2.10.2</span>
+        <span class="ver-chip mono" id="verChip">v2.10.3</span>
         <span class="status-pill"><span class="dot" id="daemonDot"></span><span id="daemonTxt" data-i18n="top.connecting">连接中...</span></span>
         <span class="status-pill mono" id="profilePill" onclick="switchTab('dev')" style="cursor:pointer;" data-i18n-title="top.profile_tip" title="点击进入兼容模拟台与硬件画像" data-i18n="top.probing">探测车机画像...</span>
       </div>
@@ -573,7 +612,7 @@
         <button class="btn btn-sm" id="errReportBtn" onclick="toggleErrorReporting()" data-i18n-title="top.err_report_tip" title="开启后遇到安装/守护异常将自动脱敏上报诊断日志至服务端">遇错上报: 关</button>
         <button class="btn btn-sm" id="langBtn" onclick="cycleLanguageMode()" data-i18n-title="top.lang_tip" title="切换界面语言：跟随系统 / 简体中文 / English">语言: 自动</button>
         <button class="btn btn-sm" id="themeBtn" onclick="cycleThemeMode()" data-i18n-title="top.theme_tip" title="循环切换：跟随车机 / 强制日间 / 强制夜间">跟随车机</button>
-        <button class="btn btn-sm" onclick="syncAllSources()" data-i18n="top.sync">同步源</button>
+        <button class="btn btn-sm" id="syncBtn" onclick="syncAllSources({ auto: false })"><span class="sync-ico" id="syncBtnIco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></span><span id="syncBtnTxt" data-i18n="top.sync">同步源</span></button>
         <button class="btn btn-primary btn-sm" onclick="reloadCarUI()" data-i18n="top.reload_ui">刷新车机 UI</button>
       </div>
     </header>
@@ -669,7 +708,7 @@
     <h2 id="forceGateTitle" style="margin:0 0 8px;font-size:22px;font-weight:900;" data-i18n="fgate.default_title">PlaidBox 应用商店强制安全更新</h2>
     <p id="forceGateReason" style="margin:0 0 14px;font-size:13.5px;color:#cbd5e1;line-height:1.6;"></p>
     <div style="padding:14px 16px;border-radius:16px;background:rgba(255,255,255,0.05);border:1px solid rgba(148,163,184,0.22);font-size:13px;line-height:1.7;">
-      <div><span data-i18n="fgate.ver_change">版本变更：</span><b class="mono" id="forceGateVer">v2.10.1 → v2.10.2</b></div>
+      <div><span data-i18n="fgate.ver_change">版本变更：</span><b class="mono" id="forceGateVer">v2.10.2 → v2.10.3</b></div>
       <div id="forceGateNotes" style="color:#94a3b8;margin-top:4px;"></div>
     </div>
     <div id="forceUpdProgress" class="mono" style="margin-top:12px;min-height:20px;font-size:12.5px;color:#93c5fd;"></div>
@@ -679,12 +718,14 @@
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(148,163,184,0.18);flex-wrap:wrap;">
       <span style="font-size:11.5px;color:#94a3b8;" data-i18n="fgate.lock_note">为保障车机安全，强制更新期间已锁定普通应用安装</span>
       <div style="display:flex;gap:8px;">
-        <button class="btn btn-sm" onclick="syncAllSources()" data-i18n="fgate.recheck">重新检查官方源</button>
+        <button class="btn btn-sm" id="forceGateRecheckBtn" onclick="syncAllSources({ auto: false })" data-i18n="fgate.recheck">重新检查官方源</button>
         <button class="btn btn-sm" onclick="openSafetyModal()" data-i18n="fgate.safety_btn">防变砖安全阀</button>
       </div>
     </div>
   </div>
 </div>
+
+<div class="reload-dock-bar" id="pendingReloadBar" role="status" aria-live="polite"></div>
 
 <div class="toast" id="toast"></div>
 
@@ -750,6 +791,8 @@ const I18N_DICT = {
     'top.theme_day': '主题：日间',
     'top.theme_night': '主题：夜间',
     'top.sync': '同步源',
+    'top.syncing': '同步中...',
+    'top.synced': '已同步',
     'top.reload_ui': '刷新车机 UI',
     'level.L1.name': 'L1 断网严格沙箱',
     'level.L1.short': 'L1 断网沙箱',
@@ -1059,7 +1102,23 @@ const I18N_DICT = {
     'toast.hero_app_missing': '未在已启用源中找到推荐应用 {id}，请先在「源库」添加对应软件源',
     'toast.theme_synced': '主题模式已同步至顶栏与商店',
     'toast.theme_local': '主题同步超时，已先在本地生效',
-    'toast.lang_local': '语言已在商店生效，守护同步超时'
+    'toast.lang_local': '语言已在商店生效，守护同步超时',
+    'toast.syncing_manual': '正在并发极速同步并验签全部已启用软件源...',
+    'toast.sync_timeout': '同步请求超时或后台繁忙，请稍候重试',
+    'toast.auto_sync_updates': '已自动同步软件源：发现 {n} 款应用可更新',
+    'toast.auto_sync_store_upd': '已自动同步软件源：发现商店新版本 v{v}',
+    'reload.bar_one_title': '新应用「{name}」已安装就绪',
+    'reload.bar_multi_title': '{n} 款新应用（{names}）已安装就绪',
+    'reload.bar_sub': '重启车机桌面（约 3 秒，不断网/不断蓝牙）后即可在底部「...」启动器打开',
+    'reload.bar_sub_park': '当前处于 {g} 档 · 请先挂入 P 驻车档后再重启桌面',
+    'reload.bar_btn': '重启桌面以显示应用',
+    'reload.drawer_btn': '重启桌面以显示此应用（约 3 秒）',
+    'reload.btn_busy': '正在重启车机桌面...',
+    'reload.btn_need_park': '请先挂入 P 档再重启桌面',
+    'reload.later': '稍后',
+    'reload.toast_ok': '正在安全刷新车机界面 (约 3 秒)...',
+    'reload.toast_denied': '刷新被拒绝，请确认挂入 P 档',
+    'reload.toast_timeout': '刷新请求超时或连接中断，请稍候重试'
   },
   'en': {
     'page.title': 'PlaidBox App Store',
@@ -1107,6 +1166,8 @@ const I18N_DICT = {
     'top.theme_day': 'Theme: Light',
     'top.theme_night': 'Theme: Dark',
     'top.sync': 'Sync',
+    'top.syncing': 'Syncing...',
+    'top.synced': 'Synced',
     'top.reload_ui': 'Reload UI',
     'level.L1.name': 'L1 Strict Offline Sandbox',
     'level.L1.short': 'L1 Sandbox',
@@ -1416,7 +1477,23 @@ const I18N_DICT = {
     'toast.hero_app_missing': 'Featured app {id} not found in enabled repos. Add its source in Sources first.',
     'toast.theme_synced': 'Theme mode synced to TopBar & Store',
     'toast.theme_local': 'Theme applied locally (daemon sync timed out)',
-    'toast.lang_local': 'Language applied locally (daemon sync timed out)'
+    'toast.lang_local': 'Language applied locally (daemon sync timed out)',
+    'toast.syncing_manual': 'Syncing and verifying all enabled sources...',
+    'toast.sync_timeout': 'Source sync timed out or busy. Please retry.',
+    'toast.auto_sync_updates': 'Sources synced: {n} app update(s) available',
+    'toast.auto_sync_store_upd': 'Sources synced: PlaidBox v{v} update available',
+    'reload.bar_one_title': '"{name}" is installed and ready',
+    'reload.bar_multi_title': '{n} new apps ({names}) installed and ready',
+    'reload.bar_sub': 'Restart vehicle desktop (~3s, keeps Wi-Fi & Bluetooth) to show in bottom "..." launcher',
+    'reload.bar_sub_park': 'Currently in {g} gear · Shift to Park (P) before restarting desktop',
+    'reload.bar_btn': 'Restart Desktop to Show App',
+    'reload.drawer_btn': 'Restart Desktop to Show This App (~3s)',
+    'reload.btn_busy': 'Restarting Desktop...',
+    'reload.btn_need_park': 'Shift to Park (P) to Restart',
+    'reload.later': 'Later',
+    'reload.toast_ok': 'Safely restarting vehicle desktop (~3s)...',
+    'reload.toast_denied': 'Desktop restart denied (Park gear required)',
+    'reload.toast_timeout': 'Desktop restart timed out. Please retry.'
   }
 };
 
@@ -1575,9 +1652,28 @@ function translateBackendMsg(msg) {
     '已取消下载任务，可随时重试': 'Download cancelled. Retry anytime.',
     '开机自动激活与防变砖安全阀设置已保存': 'Boot autostart & safety valve settings saved',
     '所有已安装应用均已是当前车机最新兼容版本': 'All installed apps are already up to date.',
-    '没有可回退的上一版本': 'No previous version available for rollback'
+    '没有可回退的上一版本': 'No previous version available for rollback',
+    '已保存界面偏好设置': 'Preferences saved',
+    '已隐藏顶栏快捷开关入口与胶囊恢复图标（后台服务继续运行）': 'Hidden top-bar Quick Switches & capsule restore icon (services keep running)',
+    '已恢复显示顶栏快捷开关入口': 'Restored top-bar Quick Switches entry',
+    '当前网络暂不可达，已加载本地缓存源': 'Network unreachable — using cached sources',
+    '已同步最新软件源': 'Sources up to date',
+    '后台正在同步软件源': 'Syncing sources in background',
+    '软件源同步任务繁忙，请稍候几秒再试': 'Source sync busy. Please retry in a moment.',
+    'ok (官方 ECDSA 已验签 · 304 极速同步)': 'OK (Official ECDSA verified · 304 cached)',
+    'ok (TOFU 公钥已验签 · 304 极速同步)': 'OK (TOFU key verified · 304 cached)',
+    'ok (未签名源 · 304 极速同步)': 'OK (Unsigned repo · 304 cached)',
+    'ok (官方 ECDSA 已验签)': 'OK (Official ECDSA verified)',
+    'ok (TOFU 公钥已验签)': 'OK (TOFU key verified)',
+    'ok (未签名源 · 默认L1)': 'OK (Unsigned repo · L1 default)',
+    'ok (离线内置验签源)': 'OK (Built-in offline verified)',
+    'ok (使用已缓存源 · 远端暂不可达)': 'OK (Cached · remote unreachable)',
+    '正在安全刷新车机界面 (约 3 秒)...': 'Safely restarting vehicle desktop (~3s)...',
+    '安全保护：请先挂入 P 驻车档再刷新车机界面 (Park gear required)': 'Safety interlock: Shift to Park (P) before restarting vehicle desktop'
   };
   if (exactMap[raw]) return exactMap[raw];
+  const mSync = raw.match(/^已并发同步\s+(\d+)\s*个软件源(?:，(\d+)\s*个失败)?/);
+  if (mSync) return mSync[2] ? `Synced ${mSync[1]} sources (${mSync[2]} failed)` : `Synced ${mSync[1]} sources`;
   if (raw.includes('已同步')) return raw.replace(/已同步/g, 'Synced ').replace(/个源/g, ' sources');
   if (raw.includes('已安装应用')) return raw.replace(/^已安装应用\s*/, 'Installed ').replace(/（权限等级\s*([^）]+)）/, ' ($1)').replace(/，点击「刷新车机 UI」即可在启动器打开。/, '. Tap "Reload UI" to show in launcher.');
   if (raw.includes('已卸载')) return raw.replace(/已卸载/g, 'Uninstalled');
@@ -1600,6 +1696,17 @@ const state = {
   heroTimer: null,
   installed: {},
   switches: [],
+  savingSwitchCenter: false,
+  _prefsWriteSeq: 0,
+  syncingSources: false,
+  _syncPromise: null,
+  _syncUpgradeManual: false,
+  _lastAutoSyncAt: 0,
+  _syncedFlashUntil: 0,
+  _syncedFlashTimer: null,
+  pendingReloadApps: [],
+  _dismissedReloadKey: '',
+  reloadingUI: false,
   statusbar: { running: false, privacy_hide_all: false, hidden_capsules: [], items: [] },
   storage: null,
   gcIncludeRollbacks: false,
@@ -1676,6 +1783,8 @@ function applyStaticI18n() {
   });
   updateLangBtn();
   updateErrorReportBtn();
+  updateSyncBtnUI();
+  updatePendingReloadBar();
   applyEffectiveTheme();
 }
 
@@ -1698,6 +1807,8 @@ function renderLangSelectorHtml() {
 
 async function setLanguageMode(mode, silent = false) {
   const nextMode = String(mode || 'auto');
+  state._savingLang = true;
+  state._prefsWriteSeq = (state._prefsWriteSeq || 0) + 1;
   state.langMode = nextMode;
   state.resolvedLang = resolveEffectiveLocale(nextMode);
   try { localStorage.setItem('plaidbox_lang_mode', nextMode); } catch (e) {}
@@ -1724,6 +1835,7 @@ async function setLanguageMode(mode, silent = false) {
       body: JSON.stringify({ language: nextMode, resolved_language: state.resolvedLang })
     });
     if (res && res.ok) {
+      state._prefsWriteSeq = (state._prefsWriteSeq || 0) + 1;
       if (state.status) {
         state.status.language = res.language || nextMode;
         state.status.resolved_language = res.resolved_language || state.resolvedLang;
@@ -1736,6 +1848,8 @@ async function setLanguageMode(mode, silent = false) {
     }
   } catch (e) {
     if (!silent) toast(t('toast.lang_local'), 3000);
+  } finally {
+    state._savingLang = false;
   }
 }
 
@@ -1767,6 +1881,7 @@ function shouldAutoReportApiFailure(path, status, message) {
   }
   // 403 (Park/permission guard), 409 (platform compatibility interlock / lock busy), 503 (worker pool busy) are expected guards, not crashes
   if (status === 403 || status === 409 || status === 503) return false;
+  if (path === '/api/v2/sources/sync' && (status === 408 || status >= 500)) return false;
   if (status === 400 && /应用未安装|开关组件未安装|无效\s*app_id|无效权限等级|无效主题模式|无效显隐动作|无效开关动作|无效源\s*ID|不可卸载商店主程序|缺少参数|缺少偏好设置参数|请输入有效|兼容性检查拦截|状态互斥锁|软件源地址必须以|无法连接软件源地址|不是有效的 TeslaRepoIndex|官方精选源|当前没有待确认|暂无可回退|没有可回退|当前没有可用的商店自升级包/.test(msg)) {
     return false;
   }
@@ -1926,6 +2041,12 @@ function updateHeaderFromStatus(st) {
     state._failStreak = 0;
     state.wasOnline = true;
     const prevVer = state.knownStoreVer || (state.status && state.status.version) || '';
+    const prevHideCenter = (state.status && state.status.ui_theme && typeof state.status.ui_theme.hide_switch_center === 'boolean')
+      ? state.status.ui_theme.hide_switch_center
+      : undefined;
+    const prevReloadKey = pendingReloadKey(state.pendingReloadApps);
+    const prevParkSafe = Boolean(state.status && state.status.park_safe);
+    let needRender = false;
     state.status = st;
     if (st.version) {
       if (prevVer && prevVer !== st.version && !state._selfUpdBusy) {
@@ -1936,7 +2057,7 @@ function updateHeaderFromStatus(st) {
     }
     if (st.vehicle_profile) state.vehicleProfile = st.vehicle_profile;
     if (st.autostart) state.autostart = st.autostart;
-    document.getElementById('verChip').textContent = 'v' + (st.version || '2.10.2');
+    document.getElementById('verChip').textContent = 'v' + (st.version || '2.10.3');
     document.getElementById('daemonDot').className = 'dot ok';
     document.getElementById('daemonTxt').textContent = t('top.mounts', { n: st.active_mounts ? st.active_mounts.length : 0 });
     if (typeof st.error_report_enabled === 'boolean') {
@@ -1962,7 +2083,7 @@ function updateHeaderFromStatus(st) {
       try { localStorage.setItem('plaidbox_lang_mode', srvLang); } catch (e) {}
       if (changed) {
         applyStaticI18n();
-        render();
+        needRender = true;
       }
       if (srvLang === 'auto' && srvResolved && srvResolved !== nextResolved && !state._autoLangSynced) {
         state._autoLangSynced = true;
@@ -2013,10 +2134,28 @@ function updateHeaderFromStatus(st) {
       }
       applyEffectiveTheme();
     }
+    const nextHideCenter = (st.ui_theme && typeof st.ui_theme.hide_switch_center === 'boolean')
+      ? st.ui_theme.hide_switch_center
+      : undefined;
+    const nextPending = (!state.reloadingUI && st.pending_ui_reload && st.pending_ui_reload.needed && Array.isArray(st.pending_ui_reload.apps))
+      ? st.pending_ui_reload.apps
+      : [];
+    const nextReloadKey = pendingReloadKey(nextPending);
+    const nextParkSafe = Boolean(st.park_safe);
+    state.pendingReloadApps = nextPending;
+    updatePendingReloadBar();
+    if ((nextReloadKey !== prevReloadKey || nextParkSafe !== prevParkSafe) &&
+        state.drawerApp && document.getElementById('drawerBg').classList.contains('open')) {
+      renderDrawer();
+    }
+    if (state.tab === 'switches' && !state.savingSwitchCenter && nextHideCenter !== prevHideCenter) {
+      needRender = true;
+    }
+    if (needRender) render();
     return true;
   }
   state._failStreak = (state._failStreak || 0) + 1;
-  const knownVer = (state.status && state.status.version) || '2.10.2';
+  const knownVer = (state.status && state.status.version) || '2.10.3';
   document.getElementById('verChip').textContent = 'v' + knownVer;
   if (state._failStreak === 2 && state.wasOnline && state.errorReportEnabled) {
     state._offlineIncidentQueued = true;
@@ -2074,16 +2213,45 @@ function applyBootstrapData(b) {
   resetHeroAutoplay();
   if (state.drawerApp && document.getElementById('drawerBg').classList.contains('open')) {
     const updated = state.apps.find(x => x.app_id === state.drawerApp.app_id && x.source_id === state.drawerApp.source_id);
-    if (updated) state.drawerApp = updated;
+    if (updated) {
+      const prevLatest = state.drawerApp.version;
+      state.drawerApp = updated;
+      if (!state.drawerTargetVer || state.drawerTargetVer === prevLatest) {
+        state.drawerTargetVer = updated.version;
+      }
+    }
     renderDrawer();
   }
   return true;
 }
 
+function preserveLocalPrefsOnStatus(st, reqSeq) {
+  if (!st || !st.ok) return st;
+  if ((state._prefsWriteSeq || 0) !== reqSeq || state.savingSwitchCenter || state._savingLang || state._savingTheme) {
+    if (!st.ui_theme) st.ui_theme = {};
+    const localHide = state.status && state.status.ui_theme && state.status.ui_theme.hide_switch_center;
+    if (typeof localHide === 'boolean') {
+      st.ui_theme.hide_switch_center = localHide;
+    }
+    if (state.langMode) {
+      st.language = state.langMode;
+      st.resolved_language = state.resolvedLang || resolveEffectiveLocale(state.langMode);
+      st.ui_theme.language = st.language;
+      st.ui_theme.resolved_language = st.resolved_language;
+    }
+    if (state.themeMode) {
+      st.ui_theme.mode = state.themeMode;
+    }
+  }
+  return st;
+}
+
 async function refreshAll() {
+  const reqSeq = state._prefsWriteSeq || 0;
   try {
     const boot = await apiFetch('/api/v2/bootstrap').catch(() => null);
     if (boot && boot.ok && boot.catalog) {
+      preserveLocalPrefsOnStatus(boot.status, reqSeq);
       applyBootstrapData(boot);
       return;
     }
@@ -2096,6 +2264,7 @@ async function refreshAll() {
       apiFetch('/api/v2/statusbar').catch(() => ({ ok: false, items: [] })),
       apiFetch('/api/v2/storage').catch(() => null)
     ]);
+    preserveLocalPrefsOnStatus(st, reqSeq);
     applyBootstrapData({
       ok: true,
       status: st,
@@ -2217,6 +2386,12 @@ function ingestJobs(list, notifyDone) {
           return;
         }
         toast(j.message || (j.ok ? (j.app_id + ' 安装完成') : (j.app_id + ' 安装失败')), 5000);
+        if (j.ok && state.drawerApp && state.drawerApp.app_id === j.app_id) {
+          state.drawerApp = Object.assign({}, state.drawerApp, {
+            installed: true,
+            installed_version: j.version || state.drawerApp.installed_version || state.drawerApp.version
+          });
+        }
         needRefresh = true;
       }
       if (prev && prev.job_id === j.job_id) {
@@ -2288,6 +2463,8 @@ async function cycleThemeMode() {
   const order = ['auto', 'day', 'night'];
   const idx = order.indexOf(state.themeMode);
   const next = order[(idx + 1) % order.length];
+  state._savingTheme = true;
+  state._prefsWriteSeq = (state._prefsWriteSeq || 0) + 1;
   state.themeMode = next;
   try { localStorage.setItem('plaidbox_theme_mode', next); } catch (e) {}
   applyEffectiveTheme();
@@ -2298,18 +2475,23 @@ async function cycleThemeMode() {
       body: JSON.stringify({ theme_mode: next })
     });
     if (res.ok && res.ui_theme) {
+      state._prefsWriteSeq = (state._prefsWriteSeq || 0) + 1;
       if (!state.wsDaySeen) state.vehicleIsDay = (res.ui_theme.vehicle_theme !== 'night');
       applyEffectiveTheme();
     }
     toast(res.message || '主题模式已同步至顶栏与商店', 2800);
   } catch (e) {
     toast('主题同步超时，已先在本地生效', 3000);
+  } finally {
+    state._savingTheme = false;
   }
 }
 
 async function setSwitchCenterHidden(hidden) {
   if (state.savingSwitchCenter) return;
   state.savingSwitchCenter = true;
+  state._prefsWriteSeq = (state._prefsWriteSeq || 0) + 1;
+  if (state.tab === 'switches') render();
   try {
     const res = await apiFetch('/api/v2/prefs/set', {
       method: 'POST',
@@ -2317,9 +2499,11 @@ async function setSwitchCenterHidden(hidden) {
       body: JSON.stringify({ hide_switch_center: hidden })
     });
     if (res.ok && res.ui_theme && res.ui_theme.hide_switch_center === hidden) {
+      state._prefsWriteSeq = (state._prefsWriteSeq || 0) + 1;
+      if (!state.status) state.status = { ok: true, ui_theme: {} };
+      if (!state.status.ui_theme) state.status.ui_theme = {};
       state.status.ui_theme.hide_switch_center = hidden;
-      if (state.tab === 'switches') render();
-      toast(res.message, 2500);
+      toast(translateBackendMsg(res.message || '') || t('sw.show_center'), 2500);
     } else {
       toast(t('sw.center_error'), 3000);
     }
@@ -2327,6 +2511,7 @@ async function setSwitchCenterHidden(hidden) {
     toast(t('sw.center_error'), 3000);
   } finally {
     state.savingSwitchCenter = false;
+    if (state.tab === 'switches') render();
   }
 }
 
@@ -2571,12 +2756,13 @@ function render() {
       </div>
       ${typeof centerHidden === 'boolean' ? `
         <div class="sw-row ${centerHidden ? '' : 'active'}" style="margin-bottom:22px;">
-          <div>
+          <div style="min-width:0;flex:1;">
             <b id="switchCenterLabel">${esc(t('sw.show_center'))}</b>
             <div style="font-size:13px;color:var(--muted);margin-top:5px;">${esc(t('sw.center_desc'))}</div>
           </div>
-          <button class="sw-toggle ${centerHidden ? '' : 'on'}" role="switch"
+          <button type="button" class="sw-toggle ${centerHidden ? '' : 'on'}" role="switch"
                   aria-checked="${!centerHidden}" aria-labelledby="switchCenterLabel"
+                  ${state.savingSwitchCenter ? 'disabled aria-busy="true"' : ''}
                   onclick="setSwitchCenterHidden(${!centerHidden})">
             <span class="sw-knob"></span>
           </button>
@@ -2802,6 +2988,11 @@ await window.TeslaAppStoreBridge.setStatusBar({ label: "Home LAN", detail: "10.1
     ? t('section.installed', { n: apps.length })
     : (state.sourceFilter === 'all' ? t('section.catalog', { n: apps.length }) : t('section.filtered', { n: apps.length }));
 
+  const activeEl = document.activeElement;
+  const wasSearchFocused = Boolean(activeEl && activeEl.classList && activeEl.classList.contains('search-input'));
+  const selStart = wasSearchFocused ? activeEl.selectionStart : null;
+  const selEnd = wasSearchFocused ? activeEl.selectionEnd : null;
+
   stage.innerHTML = topHtml + `
     <div class="section-bar">
       <h2>${esc(titleTxt)}</h2>
@@ -2813,6 +3004,15 @@ await window.TeslaAppStoreBridge.setStatusBar({ label: "Home LAN", detail: "10.1
     <div class="app-grid">
       ${apps.length ? apps.map(renderCard).join('') : `<div class="glass-card" style="grid-column:1/-1;text-align:center;color:var(--muted);padding:40px;">${esc(t('section.empty'))}</div>`}
     </div>`;
+  if (wasSearchFocused) {
+    const nextSearch = stage.querySelector('.search-input');
+    if (nextSearch) {
+      nextSearch.focus({ preventScroll: true });
+      try {
+        if (typeof selStart === 'number') nextSearch.setSelectionRange(selStart, selEnd != null ? selEnd : selStart);
+      } catch (e) {}
+    }
+  }
 }
 
 function openDrawer(appId, sourceId) {
@@ -3041,7 +3241,7 @@ function renderDrawer() {
 
   const needStoreUpd = Boolean(selVerObj.store_upgrade_required || (selVer === a.version && a.store_upgrade_required));
   const minStoreVer = selVerObj.min_store_version || a.min_store_version || '';
-  const curStoreVer = (state.status && state.status.version) || '2.10.2';
+  const curStoreVer = (state.status && state.status.version) || '2.10.3';
   const storeReqBox = needStoreUpd
     ? `<div class="store-req-box">
          <b>${esc(t('drawer.need_store_title'))}</b><br>
@@ -3071,7 +3271,12 @@ function renderDrawer() {
       : '';
     const updBtnLabel = (selVer === a.version && a.update_available) ? t('drawer.upgrade_to', { v: selVer }) : t('drawer.switch_to', { v: selVer });
     const dSizeTxt = state.drawerDiag ? fmtSizeKB(state.drawerDiag.data_size_kb) : '';
+    const parkSafeNow = !state.status || state.status.park_safe !== false;
+    const reloadCtaHtml = isAppPendingUiReload(a.app_id)
+      ? `<button type="button" class="btn ${parkSafeNow ? 'btn-green' : 'btn-amber'} ${state.reloadingUI ? 'is-syncing' : ''}" style="width:100%;justify-content:center;padding:13px 16px;font-size:14.5px;margin-bottom:10px;" ${(!parkSafeNow || state.reloadingUI) ? 'disabled' : ''} onclick="reloadCarUI()"><span class="sync-ico">${SVG_REFRESH_ICO}</span><span>${esc(state.reloadingUI ? t('reload.btn_busy') : (parkSafeNow ? t('reload.drawer_btn') : t('reload.btn_need_park')))}</span></button>`
+      : '';
     actions = `
+      ${reloadCtaHtml}
       ${forceBox}
       <label class="wipe-opt-label">
         <input type="checkbox" ${state.wipeDataOnRemove ? 'checked' : ''} onchange="state.wipeDataOnRemove=this.checked">
@@ -3141,7 +3346,7 @@ function renderDrawer() {
       <div style="font-size:13px;font-weight:800;margin-bottom:8px;">${esc(t('drawer.perm_title'))}</div>
       <div class="perm-grid">${permGrid}</div>
     </div>
-    <div style="margin-top:auto;padding-top:10px;">${actions}</div>`;
+    <div class="drawer-actions">${actions}</div>`;
 }
 
 async function doInstall(targetVer) {
@@ -3313,27 +3518,216 @@ async function doRemove() {
   }
 }
 
-async function syncAllSources() {
-  toast('正在并发极速同步并验签全部已启用软件源...');
-  try {
-    const res = await apiFetch('/api/v2/sources/sync', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' });
-    toast(res.message || '同步完成', 4000);
-    if (res && res.bootstrap && res.bootstrap.ok) {
-      applyBootstrapData(res.bootstrap);
-    } else {
-      await refreshAll();
-    }
-  } catch (e) {
-    toast('同步请求超时或后台繁忙，请稍候重试', 4000);
+const AUTO_SYNC_COOLDOWN_MS = 90 * 1000;
+const SVG_REFRESH_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>';
+const SVG_CHECK_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+
+function updateSyncBtnUI() {
+  const btn = document.getElementById('syncBtn');
+  const ico = document.getElementById('syncBtnIco');
+  const txt = document.getElementById('syncBtnTxt');
+  const fgBtn = document.getElementById('forceGateRecheckBtn');
+  const now = Date.now();
+  const isFlashing = !state.syncingSources && state._syncedFlashUntil > now;
+  if (btn) {
+    btn.classList.toggle('is-syncing', Boolean(state.syncingSources));
+    btn.classList.toggle('is-synced', isFlashing);
+    btn.setAttribute('aria-busy', state.syncingSources ? 'true' : 'false');
+  }
+  if (ico) ico.innerHTML = isFlashing ? SVG_CHECK_ICO : SVG_REFRESH_ICO;
+  if (txt) {
+    txt.textContent = state.syncingSources
+      ? t('top.syncing')
+      : (isFlashing ? t('top.synced') : t('top.sync'));
+  }
+  if (fgBtn) {
+    fgBtn.disabled = Boolean(state.syncingSources);
+    fgBtn.textContent = state.syncingSources ? t('top.syncing') : t('fgate.recheck');
   }
 }
 
+function maybeAutoSyncSources(reason) {
+  if (document.hidden || document.visibilityState === 'hidden') return;
+  if (!state.wasOnline && reason === 'boot') return;
+  if (state.syncingSources) return;
+  if (Object.values(state.jobs || {}).some(j => j && !j.done)) return;
+  if (reason !== 'boot' && (Date.now() - (state._lastAutoSyncAt || 0)) < AUTO_SYNC_COOLDOWN_MS) return;
+  syncAllSources({ auto: true });
+}
+
+function syncAllSources(opts = {}) {
+  const isAuto = Boolean(opts && opts.auto);
+  if (state.syncingSources && state._syncPromise) {
+    if (!isAuto) {
+      state._syncUpgradeManual = true;
+      toast(t('toast.syncing_manual'));
+    }
+    return state._syncPromise;
+  }
+
+  const prevUpdIds = new Set(getUpdatableApps().map(a => a.app_id));
+  const prevSelfUpdVer = (state.status && state.status.self_update && state.status.self_update.version) || '';
+  const syncPrefSeq = state._prefsWriteSeq || 0;
+
+  state.syncingSources = true;
+  state._syncUpgradeManual = !isAuto;
+  clearTimeout(state._syncedFlashTimer);
+  state._syncedFlashUntil = 0;
+  updateSyncBtnUI();
+  if (!isAuto) toast(t('toast.syncing_manual'));
+
+  const p = (async () => {
+    try {
+      const res = await apiFetch('/api/v2/sources/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ auto: isAuto }),
+        _timeoutMs: 45000
+      });
+      const allOfflineCached = Boolean(
+        res && res.synced > 0 && res.cached_offline === res.synced && (res.failed || 0) === 0
+      );
+      if (res && res.ok && !res.skipped && !allOfflineCached) {
+        state._lastAutoSyncAt = Date.now();
+        state._syncedFlashUntil = Date.now() + 2600;
+        clearTimeout(state._syncedFlashTimer);
+        state._syncedFlashTimer = setTimeout(() => {
+          state._syncedFlashUntil = 0;
+          updateSyncBtnUI();
+        }, 2650);
+      } else {
+        state._lastAutoSyncAt = Date.now() - (AUTO_SYNC_COOLDOWN_MS - 25000);
+      }
+      if (res && res.bootstrap && res.bootstrap.ok) {
+        preserveLocalPrefsOnStatus(res.bootstrap.status, syncPrefSeq);
+        applyBootstrapData(res.bootstrap);
+      } else if (res && res.ok) {
+        await refreshAll();
+      }
+      if (document.getElementById('sourcesModal').classList.contains('open')) {
+        renderSourcesModal();
+      }
+      if (state._syncUpgradeManual) {
+        toast((res && res.message) || t('top.synced'), 4000);
+      } else if (res && res.ok && !res.skipped && !allOfflineCached) {
+        const newSelfUpdVer = (state.status && state.status.self_update && state.status.self_update.version) || '';
+        const curUpd = getUpdatableApps();
+        const newlyFoundUpd = curUpd.some(a => !prevUpdIds.has(a.app_id));
+        if (newSelfUpdVer && newSelfUpdVer !== prevSelfUpdVer) {
+          toast(t('toast.auto_sync_store_upd', { v: newSelfUpdVer }), 4200);
+        } else if (curUpd.length > 0 && (newlyFoundUpd || prevUpdIds.size === 0)) {
+          toast(t('toast.auto_sync_updates', { n: curUpd.length }), 3800);
+        }
+      }
+      return res;
+    } catch (e) {
+      state._lastAutoSyncAt = Date.now() - (AUTO_SYNC_COOLDOWN_MS - 25000);
+      if (state._syncUpgradeManual) {
+        toast(t('toast.sync_timeout'), 4000);
+      }
+      return null;
+    } finally {
+      state.syncingSources = false;
+      state._syncPromise = null;
+      state._syncUpgradeManual = false;
+      updateSyncBtnUI();
+    }
+  })();
+
+  state._syncPromise = p;
+  return p;
+}
+
+function pendingReloadKey(apps) {
+  return (apps || []).map(x => (x && x.app_id) || '').filter(Boolean).sort().join(',');
+}
+
+function isAppPendingUiReload(appId) {
+  return Boolean(appId && (state.pendingReloadApps || []).some(x => x && x.app_id === appId));
+}
+
+function resolvePendingAppDisplayName(item) {
+  if (!item) return '';
+  const found = (state.apps || []).find(a => a.app_id === item.app_id);
+  return found ? appText(found, 'name') : (item.name || item.app_id || '');
+}
+
+function dismissPendingReloadBar() {
+  state._dismissedReloadKey = pendingReloadKey(state.pendingReloadApps);
+  updatePendingReloadBar();
+}
+
+function updatePendingReloadBar() {
+  const bar = document.getElementById('pendingReloadBar');
+  if (!bar) return;
+  const apps = state.pendingReloadApps || [];
+  const key = pendingReloadKey(apps);
+  if (!apps.length) {
+    state._dismissedReloadKey = '';
+    bar.classList.remove('show');
+    bar.innerHTML = '';
+    document.body.classList.remove('has-reload-bar');
+    return;
+  }
+  if (state._dismissedReloadKey === key && !state.reloadingUI) {
+    bar.classList.remove('show');
+    document.body.classList.remove('has-reload-bar');
+    return;
+  }
+  const parkSafe = !state.status || state.status.park_safe !== false;
+  const gearStr = (state.status && state.status.gear) || '?';
+  const names = apps.map(resolvePendingAppDisplayName).filter(Boolean);
+  const titleTxt = apps.length === 1
+    ? t('reload.bar_one_title', { name: names[0] || apps[0].app_id })
+    : t('reload.bar_multi_title', { n: apps.length, names: names.slice(0, 2).join(isEnLocale() ? ', ' : '、') + (names.length > 2 ? '…' : '') });
+  const subTxt = parkSafe ? t('reload.bar_sub') : t('reload.bar_sub_park', { g: gearStr });
+  const btnTxt = state.reloadingUI ? t('reload.btn_busy') : (parkSafe ? t('reload.bar_btn') : t('reload.btn_need_park'));
+
+  bar.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1;">
+      <div class="reload-dock-ico"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg></div>
+      <div style="min-width:0;flex:1;">
+        <div style="font-size:14.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(titleTxt)}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:3px;line-height:1.4;">${esc(subTxt)}</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+      <button type="button" class="btn btn-sm" ${state.reloadingUI ? 'disabled' : ''} onclick="dismissPendingReloadBar()">${esc(t('reload.later'))}</button>
+      <button type="button" class="btn ${parkSafe ? 'btn-green' : 'btn-amber'} ${state.reloadingUI ? 'is-syncing' : ''}" style="padding:10px 18px;font-size:13.5px;" ${(!parkSafe || state.reloadingUI) ? 'disabled' : ''} onclick="reloadCarUI()"><span class="sync-ico">${SVG_REFRESH_ICO}</span><span>${esc(btnTxt)}</span></button>
+    </div>`;
+  bar.classList.add('show');
+  document.body.classList.add('has-reload-bar');
+}
+
 async function reloadCarUI() {
+  if (state.reloadingUI) return;
+  state.reloadingUI = true;
+  updatePendingReloadBar();
+  if (state.drawerApp && document.getElementById('drawerBg').classList.contains('open')) {
+    renderDrawer();
+  }
   try {
     const res = await apiFetch('/api/v2/reload-ui', { method: 'POST' });
-    toast(res.message || (res.ok ? '正在刷新车机界面...' : '刷新被拒绝'), 4500);
+    if (res && res.ok) {
+      toast(res.message || t('reload.toast_ok'), 4500);
+      setTimeout(() => {
+        state.reloadingUI = false;
+        state.pendingReloadApps = [];
+        state._dismissedReloadKey = '';
+        updatePendingReloadBar();
+        if (state.drawerApp && document.getElementById('drawerBg').classList.contains('open')) renderDrawer();
+      }, 1500);
+    } else {
+      state.reloadingUI = false;
+      toast((res && res.message) || t('reload.toast_denied'), 4500);
+      updatePendingReloadBar();
+      if (state.drawerApp && document.getElementById('drawerBg').classList.contains('open')) renderDrawer();
+    }
   } catch (e) {
-    toast('刷新请求超时或连接中断，请稍候重试', 4000);
+    state.reloadingUI = false;
+    toast(t('reload.toast_timeout'), 4000);
+    updatePendingReloadBar();
+    if (state.drawerApp && document.getElementById('drawerBg').classList.contains('open')) renderDrawer();
   }
 }
 
@@ -3908,7 +4302,7 @@ function openUpdateModal() {
   let html = `
     ${renderLangSelectorHtml()}
     <div style="padding:14px;border-radius:16px;background:rgba(255,255,255,0.04);border:1px solid var(--border);font-size:13px;line-height:1.7;">
-      <div>${esc(t('upd.cur_ver'))}<b class="mono">v${esc(st.version || '2.10.2')}</b>${esc(t('upd.daemon_ver', { v: st.daemon_version || st.version || '2.10.2' }))}</div>
+      <div>${esc(t('upd.cur_ver'))}<b class="mono">v${esc(st.version || '2.10.3')}</b>${esc(t('upd.daemon_ver', { v: st.daemon_version || st.version || '2.10.3' }))}</div>
       <div>${esc(t('upd.prev_ver'))}<b class="mono">${st.previous_version ? ('v' + esc(st.previous_version)) : esc(t('common.none'))}</b></div>
       <div>${esc(t('upd.guarantees'))}</div>
       ${last.rolled_back ? `<div style="color:#fca5a5;margin-top:6px;">${esc(t('upd.rolled_back', { r: last.reason || '' }))}</div>` : ''}
@@ -4051,11 +4445,13 @@ window.addEventListener('unhandledrejection', ev => {
 function pollStatusFg() {
   if (state._pollingStatus || document.hidden || document.visibilityState === 'hidden') return;
   state._pollingStatus = true;
+  const pollSeq = state._prefsWriteSeq || 0;
   apiFetch('/api/v2/status?fg=1').then(st => {
     const wasDown = !state.wasOnline || (state._failStreak || 0) >= 2;
+    preserveLocalPrefsOnStatus(st, pollSeq);
     const ok = updateHeaderFromStatus(st);
     if (ok && wasDown) {
-      refreshAll();
+      refreshAll().finally(() => maybeAutoSyncSources('reconnect'));
     }
   }).catch(() => {
     updateHeaderFromStatus(null);
@@ -4075,13 +4471,22 @@ document.addEventListener('visibilitychange', () => {
     notifyHubBackground();
   } else {
     pollStatusFg();
+    maybeAutoSyncSources('resume');
+  }
+});
+window.addEventListener('pageshow', ev => {
+  if (ev && ev.persisted) {
+    pollStatusFg();
+    maybeAutoSyncSources('resume');
   }
 });
 window.addEventListener('pagehide', notifyHubBackground);
 
 applyStaticI18n();
 connectVehicleWS();
-refreshAll();
+refreshAll().finally(() => {
+  maybeAutoSyncSources('boot');
+});
 setInterval(pollStatusFg, 3000);
 </script>
 </body>
